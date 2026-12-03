@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CinemaForge Studio — 5–7 Min YouTube Film Production</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .cinema-bar {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+          </svg>
+        </div>
+        <div>
+          <span id="ui-step-badge" class="text-xs font-semibold uppercase tracking-wider text-amber-400">Step 3 • Full-Stack Cinema Studio (Export & Lyrics)</span>
+          <h1 id="ui-app-title" class="text-2xl font-bold tracking-tight text-white">CinemaForge Film Production</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Language Toggle -->
+        <div class="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-1" role="group" aria-label="Language Selector">
+          <button type="button" id="lang-ml" class="px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer">മലയാളം</button>
+          <button type="button" id="lang-en" class="px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer">English</button>
+        </div>
+
+        <!-- Theater Preview Trigger -->
+        <button type="button" id="open-preview-btn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5">
+          <span>▶</span>
+          <span id="ui-preview-btn">Theater Preview</span>
+        </button>
+        <!-- Export Full Script & Prompts -->
+        <button type="button" id="export-script-btn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5">
+          <span>⬇</span>
+          <span id="ui-export-btn">Export Script</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Runtime Progress Bar (5–7 Min Target) -->
+    <section class="mt-5 bg-slate-900 border border-slate-800 rounded-xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+        <span id="ui-runtime-label" class="font-medium text-slate-300">Target Movie Runtime (5:00 – 7:00 min for YouTube)</span>
+        <span id="runtime-readout" class="font-bold text-amber-400">0m 00s / 6m 00s</span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+        <div id="runtime-bar" class="h-full cinema-bar transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- 5-Stage Tabs -->
+    <nav class="flex flex-wrap gap-2 mt-5 pb-4 border-b border-slate-800" aria-label="Production Stages">
+      <button type="button" data-tab="development" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">1. Development & Trends</button>
+      <button type="button" data-tab="preprod" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">2. Pre-Production & Songs</button>
+      <button type="button" data-tab="production" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">3. Production & Clips</button>
+      <button type="button" data-tab="postprod" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">4. Post-Production</button>
+      <button type="button" data-tab="distribution" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">5. YouTube & Monetization</button>
+    </nav>
+
+    <!-- TAB 1: DEVELOPMENT & TRENDING TOPICS -->
+    <section id="tab-development" class="tab-panel mt-6 space-y-6 hidden">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h2 id="ui-trend-heading" class="text-base font-semibold text-white mb-1">High-Retention YouTube Movie Blueprints (5–7 Min)</h2>
+        <p id="ui-trend-sub" class="text-xs text-slate-400 mb-4">Pick a trending format to auto-generate a complete 5–7 minute theater-style scene & song plan in your chosen language.</p>
+        <div id="blueprint-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h3 id="ui-story-heading" class="text-base font-semibold text-white">Story & Screenplay Details</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="project-title" id="ui-lbl-proj-title" class="block text-xs font-medium text-slate-400 mb-1">Movie Title</label>
+            <input id="project-title" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label for="project-genre" id="ui-lbl-genre" class="block text-xs font-medium text-slate-400 mb-1">Genre & Aspect Ratio</label>
+            <input id="project-genre" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+        <div>
+          <label for="project-logline" id="ui-lbl-logline" class="block text-xs font-medium text-slate-400 mb-1">Logline & Script Hook (First 15 Seconds)</label>
+          <textarea id="project-logline" rows="3" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRE-PRODUCTION (CAST, CREW & SONGS) -->
+    <section id="tab-preprod" class="tab-panel mt-6 space-y-6 hidden">
+      <!-- Cast & Crew -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h2 id="ui-crew-heading" class="text-base font-semibold text-white mb-4">Cast, Crew & Costumes</h2>
+        <form id="crew-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-4">
+          <div class="sm:col-span-4">
+            <input id="crew-name" type="text" required placeholder="Character / Crew Name" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <input id="crew-role" type="text" required placeholder="Role (Lead, DOP, VFX...)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <input id="crew-wardrobe" type="text" placeholder="Costume / Prop Note" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <button type="submit" id="ui-add-crew-btn" class="w-full rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm px-3 py-2 cursor-pointer">+ Add</button>
+          </div>
+        </form>
+        <div id="crew-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Songs & Music -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h2 id="ui-songs-heading" class="text-base font-semibold text-white mb-4">Movie Songs & Music Cues</h2>
+        <form id="song-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-4">
+          <div class="sm:col-span-4">
+            <input id="song-title" type="text" required placeholder="Song Title" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <input id="song-mood" type="text" required placeholder="Mood (Melancholy, Epic...)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <input id="song-scene" type="text" placeholder="Scene Placement" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <button type="submit" id="ui-add-song-btn" class="w-full rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm px-3 py-2 cursor-pointer">+ Song</button>
+          </div>
+          <div class="sm:col-span-12">
+            <textarea id="song-lyrics" rows="2" placeholder="Song Lyrics / AI Music Prompt (e.g., Soft acoustic Malayalam melody in rain...)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"></textarea>
+          </div>
+        </form>
+        <div id="song-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PRODUCTION & CLIPS (Includes Step 1 Scene Board) -->
+    <section id="tab-production" class="tab-panel mt-6">
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" aria-label="Production Summary">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="ui-stat-total-lbl" class="text-xs text-slate-400">Total Scenes</p>
+          <p id="stat-total" class="text-2xl font-bold text-white mt-1">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="ui-stat-pre-lbl" class="text-xs text-slate-400">Pre-Production</p>
+          <p id="stat-pre" class="text-2xl font-bold text-sky-400 mt-1">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="ui-stat-filming-lbl" class="text-xs text-slate-400">Filming</p>
+          <p id="stat-filming" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="ui-stat-completed-lbl" class="text-xs text-slate-400">Completed</p>
+          <p id="stat-completed" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Add Scene Form -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-6">
+        <h2 id="ui-add-scene-heading" class="text-base font-semibold text-white mb-4">Add New Scene / Video Clip</h2>
+        <form id="scene-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-4">
+            <label for="scene-title" id="ui-lbl-scene-title" class="block text-xs font-medium text-slate-400 mb-1">Scene Title</label>
+            <input id="scene-title" type="text" required placeholder="e.g., Scene 01: Rainy Midnight Call" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="scene-location" id="ui-lbl-scene-loc" class="block text-xs font-medium text-slate-400 mb-1">Location</label>
+            <input id="scene-location" type="text" required placeholder="e.g., Kochi Harbour" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="scene-stage" id="ui-lbl-scene-stage" class="block text-xs font-medium text-slate-400 mb-1">Stage</label>
+            <select id="scene-stage" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+              <option value="Pre-Production">Pre-Production</option>
+              <option value="Filming">Filming</option>
+              <option value="Post-Production">Post-Production</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="scene-duration" id="ui-lbl-scene-dur" class="block text-xs font-medium text-slate-400 mb-1">Sec</label>
+            <input id="scene-duration" type="number" min="5" max="300" value="45" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-4">
+            <label for="scene-camera" id="ui-lbl-scene-cam" class="block text-xs font-medium text-slate-400 mb-1">Camera & Lighting</label>
+            <input id="scene-camera" type="text" placeholder="e.g., Wide Anamorphic, Neon Rain" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-5">
+            <label for="scene-dialogue" id="ui-lbl-scene-dial" class="block text-xs font-medium text-slate-400 mb-1">Dialogue / Song Cue</label>
+            <input id="scene-dialogue" type="text" placeholder="Key dialogue or song verse..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="sm:col-span-3 flex items-end">
+            <button type="submit" id="ui-add-scene-btn" class="w-full rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm px-4 py-2 transition-colors cursor-pointer">+ Add Scene</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter Bar & Scene List -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 id="ui-board-heading" class="text-base font-semibold text-white">Production Board</h2>
+        <div id="filter-buttons" class="flex flex-wrap gap-2">
+          <button type="button" data-filter="All" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-slate-950 cursor-pointer">All</button>
+          <button type="button" data-filter="Pre-Production" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Pre-Production</button>
+          <button type="button" data-filter="Filming" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Filming</button>
+          <button type="button" data-filter="Post-Production" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Post-Production</button>
+          <button type="button" data-filter="Completed" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Completed</button>
+        </div>
+      </div>
+
+      <div id="scene-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: POST-PRODUCTION -->
+    <section id="tab-postprod" class="tab-panel mt-6 hidden">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 id="ui-post-heading" class="text-base font-semibold text-white">Theater-Grade Post-Production Pipeline</h2>
+            <p id="ui-post-sub" class="text-xs text-slate-400 mt-0.5">Complete every technical step for a theatrical cinema finish.</p>
+          </div>
+          <span id="post-progress-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">0 / 6</span>
+        </div>
+        <div id="post-checklist" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: YOUTUBE & MONETIZATION -->
+    <section id="tab-distribution" class="tab-panel mt-6 space-y-6 hidden">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h2 id="ui-yt-heading" class="text-base font-semibold text-white">YouTube Release & SEO Pack</h2>
+        <div>
+          <label for="yt-title" id="ui-lbl-yt-title" class="block text-xs font-medium text-slate-400 mb-1">YouTube Video Title (High CTR)</label>
+          <input id="yt-title" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <div>
+          <label for="yt-tags" id="ui-lbl-yt-tags" class="block text-xs font-medium text-slate-400 mb-1">Tags & Hashtags</label>
+          <input id="yt-tags" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <div>
+          <label for="yt-thumb" id="ui-lbl-yt-thumb" class="block text-xs font-medium text-slate-400 mb-1">Thumbnail Concept</label>
+          <input id="yt-thumb" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h3 id="ui-monetize-heading" class="text-base font-semibold text-white mb-3">YouTube Monetization Readiness Checklist</h3>
+        <div id="monetize-checklist" class="space-y-2.5"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-amber-500 text-slate-950 font-semibold text-xs px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- Theater Preview Modal -->
+  <div id="preview-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <span id="preview-header" class="text-xs font-semibold uppercase tracking-wider text-amber-400">2.39:1 Cinemascope Theater Preview</span>
+        <button type="button" id="close-preview-btn" class="text-xs font-semibold text-slate-400 hover:text-white px-2 py-1 cursor-pointer">✕ Close</button>
+      </div>
+      <!-- 2.39:1 Letterbox Frame -->
+      <div class="bg-black py-6 px-4">
+        <div class="relative w-full aspect-[21/9] bg-gradient-to-br from-slate-900 via-slate-950 to-amber-950/30 border border-slate-800 rounded-lg flex flex-col justify-between p-5 overflow-hidden">
+          <div class="flex items-center justify-between text-[11px] text-amber-300/90 font-mono">
+            <span id="preview-scene-meta">SCENE 1 • 45s</span>
+            <span id="preview-cam-meta">Wide Anamorphic</span>
+          </div>
+          <div class="text-center my-auto px-4">
+            <h3 id="preview-scene-title" class="text-lg sm:text-xl font-bold text-white">Scene Title</h3>
+            <p id="preview-scene-loc" class="text-xs text-slate-400 mt-1">Location</p>
+          </div>
+          <div class="text-center">
+            <p id="preview-subtitle" class="inline-block bg-black/75 text-amber-100 text-xs sm:text-sm px-3 py-1 rounded">Subtitle / Dialogue</p>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between px-4 py-3 bg-slate-900 border-t border-slate-800">
+        <button type="button" id="prev-slide-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer">← Prev</button>
+        <span id="preview-counter" class="text-xs text-slate-400">1 / 3</span>
+        <button type="button" id="next-slide-btn" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-semibold text-slate-950 cursor-pointer">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cinemaforge_studio_v2';
+
+    const I18N = {
+      en: {
+        stepBadge: 'Step 3 • Full-Stack Cinema Studio (Export & Lyrics)',
+        appTitle: 'CinemaForge Film Production',
+        previewBtn: 'Theater Preview',
+        exportBtn: 'Export Script',
+        runtimeLabel: 'Target Movie Runtime (5:00 – 7:00 min for YouTube)',
+        tabs: [
+          '1. Development & Trends',
+          '2. Pre-Production & Songs',
+          '3. Production & Clips',
+          '4. Post-Production',
+          '5. YouTube & Monetization'
+        ],
+        trendHeading: 'High-Retention YouTube Movie Blueprints (5–7 Min)',
+        trendSub: 'Pick a trending format to load a complete 5–7 minute theater-style scene & song plan.',
+        storyHeading: 'Story & Screenplay Details',
+        lblProjTitle: 'Movie Title',
+        lblGenre: 'Genre & Aspect Ratio',
+        lblLogline: 'Logline & Script Hook (First 15 Seconds)',
+        crewHeading: 'Cast, Crew & Costumes',
+        songsHeading: 'Movie Songs & Music Cues',
+        statTotal: 'Total Scenes',
+        statPre: 'Pre-Production',
+        statFilming: 'Filming',
+        statCompleted: 'Completed',
+        addSceneHeading: 'Add New Scene / Video Clip',
+        lblSceneTitle: 'Scene Title',
+        lblSceneLoc: 'Location',
+        lblSceneStage: 'Stage',
+        lblSceneDur: 'Sec',
+        lblSceneCam: 'Camera & Lighting',
+        lblSceneDial: 'Dialogue / Song Cue',
+        addSceneBtn: '+ Add Scene',
+        boardHeading: 'Production Board',
+        postHeading: 'Theater-Grade Post-Production Pipeline',
+        postSub: 'Complete every technical step for a theatrical cinema finish.',
+        ytHeading: 'YouTube Release & SEO Pack',
+        lblYtTitle: 'YouTube Video Title (High CTR)',
+        lblYtTags: 'Tags & Hashtags',
+        lblYtThumb: 'Thumbnail Concept',
+        monetizeHeading: 'YouTube Monetization Readiness Checklist',
+        loadBlueprint: 'Load 6-Min Blueprint',
+        copyPrompt: 'Copy AI Video Prompt',
+        remove: 'Remove'
+      },
+      ml: {
+        stepBadge: 'ഘട്ടം 3 • സമ്പൂർണ്ണ സിനിമാ സ്റ്റുഡിയോ (Export & Lyrics)',
+        appTitle: 'സിനിമാഫോർജ് ഫിലിം പ്രൊഡക്ഷൻ',
+        previewBtn: 'തിയേറ്റർ പ്രിവ്യൂ',
+        exportBtn: 'സ്ക്രിപ്റ്റ് സേവ് ചെയ്യുക',
+        runtimeLabel: 'ലക്ഷ്യമിടുന്ന സിനിമ ദൈർഘ്യം (യൂട്യൂബിന് 5:00 – 7:00 മിനിറ്റ്)',
+        tabs: [
+          '1. കഥയും ട്രെൻഡിംഗും',
+          '2. പ്രീ-പ്രൊഡക്ഷനും പാട്ടുകളും',
+          '3. ചിത്രീകരണവും ക്ലിപ്പുകളും',
+          '4. പോസ്റ്റ്-പ്രൊഡക്ഷൻ',
+          '5. യൂട്യൂബ് & വരുമാനം'
+        ],
+        trendHeading: 'യൂട്യൂബിൽ കൂടുതൽ ശ്രദ്ധിക്കപ്പെടുന്ന 5–7 മിനിറ്റ് സിനിമാ ടെംപ്ലേറ്റുകൾ',
+        trendSub: 'ഒരു ട്രെൻഡിംഗ് വിഷയം തിരഞ്ഞെടുത്താൽ മുഴുവൻ സീനുകളും പാട്ടും തനിയെ ലോഡ് ആകും.',
+        storyHeading: 'കഥയും തിരക്കഥയും',
+        lblProjTitle: 'സിനിമയുടെ പേര്',
+        lblGenre: 'വിഭാഗം & ആസ്പെക്റ്റ് റേഷ്യോ',
+        lblLogline: 'കഥാസംഗ്രഹവും ആദ്യ 15 സെക്കൻഡ് ഹുക്കും (Hook)',
+        crewHeading: 'അഭിനേതാക്കൾ, ക്രൂ & വസ്ത്രാലങ്കാരം',
+        songsHeading: 'സിനിമയിലെ പാട്ടുകളും സംഗീതവും',
+        statTotal: 'ആകെ സീനുകൾ',
+        statPre: 'പ്രീ-പ്രൊഡക്ഷൻ',
+        statFilming: 'ചിത്രീകരണം',
+        statCompleted: 'പൂർത്തിയായത്',
+        addSceneHeading: 'പുതിയ സീൻ / വീഡിയോ ക്ലിപ്പ് ചേർക്കുക',
+        lblSceneTitle: 'സീനിന്റെ പേര്',
+        lblSceneLoc: 'ലൊക്കേഷൻ',
+        lblSceneStage: 'ഘട്ടം',
+        lblSceneDur: 'സെക്കൻഡ്',
+        lblSceneCam: 'ക്യാമറ & ലൈറ്റിംഗ്',
+        lblSceneDial: 'സംഭാഷണം / പാട്ട്',
+        addSceneBtn: '+ സീൻ ചേർക്കുക',
+        boardHeading: 'പ്രൊഡക്ഷൻ ബോർഡ്',
+        postHeading: 'തിയേറ്റർ നിലവാരമുള്ള പോസ്റ്റ്-പ്രൊഡക്ഷൻ',
+        postSub: 'തിയേറ്റർ അനുഭവം ലഭിക്കാൻ താഴെ പറയുന്ന സാങ്കേതിക കാര്യങ്ങൾ പൂർത്തിയാക്കുക.',
+        ytHeading: 'യൂട്യൂബ് റിലീസ് & SEO വിവരങ്ങൾ',
+        lblYtTitle: 'യൂട്യൂബ് ടൈറ്റിൽ (ആകർഷകമായത്)',
+        lblYtTags: 'ടാഗുകളും ഹാഷ്ടാഗുകളും',
+        lblYtThumb: 'തംബ്‌നെയിൽ ആശയം',
+        monetizeHeading: 'യൂട്യൂബ് മോണിറ്റൈസേഷൻ ചെക്ക്‌ലിസ്റ്റ്',
+        loadBlueprint: '6 മിനിറ്റ് പ്ലാൻ ലോഡ് ചെയ്യുക',
+        copyPrompt: 'AI വീഡിയോ പ്രോംപ്റ്റ് കോപ്പി ചെയ്യുക',
+        remove: 'നീക്കം ചെയ്യുക'
+      }
+    };
+
+    const BLUEPRINTS = [
+      {
+        id: 'thriller',
+        titleEn: 'Midnight Mystery Thriller',
+        titleMl: 'മിഡ്‌നൈറ്റ് മിസ്റ്ററി ത്രില്ലർ',
+        descEn: 'High-retention suspense short film with rain noir visuals & climax twist.',
+        descMl: 'ആദ്യ 15 സെക്കൻഡിൽ തന്നെ പ്രേക്ഷകരെ പിടിച്ചിരുത്തുന്ന സസ്പെൻസ് ത്രില്ലർ.',
+        projectTitleMl: 'മഴനിലാവിലെ നിഴൽ (Shadow in the Rain)',
+        projectTitleEn: 'Shadow in the Rain',
+        genre: 'Mystery Thriller • 2.39:1 Cinemascope',
+        loglineMl: 'അർദ്ധരാത്രിയിൽ റെയിൽവേ സ്റ്റേഷനിൽ ലഭിക്കുന്ന ഒരു അജ്ഞാത ഫോൺ കോൾ ഒരു യുവാവിന്റെ ജീവിതം മാറ്റിമറിക്കുന്നു.',
+        loglineEn: 'A mysterious midnight phone call at a deserted railway station changes a young man’s life forever.',
+        scenesMl: [
+          { id: 's1', title: 'സീൻ 01: ഓപ്പണിംഗ് ഹുക്ക് — മഴയത്തെ ഫോൺ കോൾ', location: 'ആളൊഴിഞ്ഞ റെയിൽവേ പ്ലാറ്റ്‌ഫോം', stage: 'Filming', duration: 60, camera: '2.39:1 Wide Anamorphic, Neon Rain', dialogue: 'ഹലോ... നീ ഇപ്പോൾ തിരിഞ്ഞു നോക്കരുത്.' },
+          { id: 's2', title: 'സീൻ 02: കഥാപാത്ര പരിചയവും പാട്ടും (Montage Song)', location: 'നഗരത്തിലെ ഫ്ലാറ്റ് & തെരുവുകൾ', stage: 'Pre-Production', duration: 95, camera: 'Steadicam Tracking, Warm Tungsten', dialogue: '[പാട്ട്: "കാണാത്ത തീരങ്ങൾ തേടി..."]' },
+          { id: 's3', title: 'സീൻ 03: ദുരൂഹമായ ബാഗും സൂചനകളും', location: 'പഴയ ബുക്ക് സ്റ്റാൾ', stage: 'Pre-Production', duration: 85, camera: 'Close-up Macro, Low-key Lighting', dialogue: 'ഈ താക്കോൽ പത്ത് വർഷം മുമ്പ് കാണാതായതാണ്.' },
+          { id: 's4', title: 'സീൻ 04: ക്ലൈമാക്സ് ചേസും ട്വിസ്റ്റും', location: 'തുറമുഖം (Harbour Warehouse)', stage: 'Pre-Production', duration: 120, camera: 'Drone + Handheld Dynamic, Blue/Amber', dialogue: 'സത്യം നമ്മൾ വിചാരിച്ചതിലും അടുത്തായിരുന്നു.' }
+        ],
+        scenesEn: [
+          { id: 's1', title: 'Scene 01: Opening Hook — Midnight Call', location: 'Deserted Railway Platform', stage: 'Filming', duration: 60, camera: '2.39:1 Wide Anamorphic, Neon Rain', dialogue: 'Hello... whatever you do, do not turn around.' },
+          { id: 's2', title: 'Scene 02: Character & Montage Song', location: 'City Streets & Apartment', stage: 'Pre-Production', duration: 95, camera: 'Steadicam Tracking, Warm Tungsten', dialogue: '[Song: "Chasing Unseen Shores..."]' },
+          { id: 's3', title: 'Scene 03: The Hidden Key Clue', location: 'Vintage Bookshop', stage: 'Pre-Production', duration: 85, camera: 'Close-up Macro, Low-key Lighting', dialogue: 'This key vanished ten years ago.' },
+          { id: 's4', title: 'Scene 04: Harbour Climax & Twist', location: 'Harbour Warehouse', stage: 'Pre-Production', duration: 120, camera: 'Drone + Handheld Dynamic, Blue/Amber', dialogue: 'The truth was standing right beside us.' }
+        ]
+      },
+      {
+        id: 'folklore',
+        titleEn: 'Kerala Folklore & Mystery',
+        titleMl: 'നാടോടി മിത്തും ഹൊററും',
+        descEn: 'Atmospheric village folklore tale with haunting melody and VFX mist.',
+        descMl: 'കാവും കുളവും നാടൻ പാട്ടും ചേർന്ന നിഗൂഢമായ ഹ്രസ്വചിത്രം.',
+        projectTitleMl: 'കാവിലെ വിളക്ക് (Lamp of the Sacred Grove)',
+        projectTitleEn: 'Lamp of the Sacred Grove',
+        genre: 'Folklore Mystery • 2.39:1 Cinemascope',
+        loglineMl: 'വർഷങ്ങൾക്ക് ശേഷം തറവാട്ടിലേക്ക് തിരിച്ചെത്തുന്ന ചിത്രകാരൻ കാവിലെ അണയാത്ത വിളക്കിന്റെ രഹസ്യം തേടുന്നു.',
+        loglineEn: 'An artist returning to his ancestral home uncovers the secret behind an eternal lamp in the sacred grove.',
+        scenesMl: [
+          { id: 'f1', title: 'സീൻ 01: കാവിലെ കോടമഞ്ഞും വിളക്കും', location: 'പുരാതന തറവാടും കാവും', stage: 'Pre-Production', duration: 70, camera: 'Drone Reveal, Golden Dusk', dialogue: 'സന്ധ്യ കഴിഞ്ഞാൽ ആരും അങ്ങോട്ട് പോകാറില്ല.' },
+          { id: 'f2', title: 'സീൻ 02: നാടൻ പാട്ടും പഴയ ഓർമ്മകളും', location: 'കുളക്കടവ്', stage: 'Pre-Production', duration: 110, camera: 'Slow Motion 60fps, Soft Mist', dialogue: '[പാട്ട്: "ആലിലക്കാവിലെ തെന്നലേ..."]' },
+          { id: 'f3', title: 'സീൻ 03: രഹസ്യ അറയും വി.എഫ്.എക്സ് ദൃശ്യവും', location: 'നിലവറ', stage: 'Pre-Production', duration: 100, camera: 'Low Angle Dolly, Candlelight', dialogue: 'ആ ചിത്രം വരച്ചത് മറ്റാരുമല്ല...' },
+          { id: 'f4', title: 'സീൻ 04: പ്രഭാതത്തിലെ ശാന്തമായ ക്ലൈമാക്സ്', location: 'തറവാട്ടു മുറ്റം', stage: 'Pre-Production', duration: 80, camera: 'Wide Static, Morning Sunbeams', dialogue: 'ചില രഹസ്യങ്ങൾ വിളക്കുപോലെ തെളിഞ്ഞുനിൽക്കും.' }
+        ],
+        scenesEn: [
+          { id: 'f1', title: 'Scene 01: Mist Over the Sacred Grove', location: 'Ancestral Courtyard', stage: 'Pre-Production', duration: 70, camera: 'Drone Reveal, Golden Dusk', dialogue: 'Nobody walks past the grove after sunset.' },
+          { id: 'f2', title: 'Scene 02: Folk Song by the Pond', location: 'Stone Temple Pond', stage: 'Pre-Production', duration: 110, camera: 'Slow Motion 60fps, Soft Mist', dialogue: '[Song: "Whisper of the Banyan Wind..."]' },
+          { id: 'f3', title: 'Scene 03: The Hidden Chamber VFX', location: 'Underground Cellar', stage: 'Pre-Production', duration: 100, camera: 'Low Angle Dolly, Candlelight', dialogue: 'That painting was never finished...' },
+          { id: 'f4', title: 'Scene 04: Dawn Resolution', location: 'Courtyard', stage: 'Pre-Production', duration: 80, camera: 'Wide Static, Morning Sunbeams', dialogue: 'Some truths burn forever like a lamp.' }
+        ]
+      },
+      {
+        id: 'scifi',
+        titleEn: 'AI & Sci-Fi Survival',
+        titleMl: 'സയൻസ് ഫിക്ഷൻ & AI',
+        descEn: 'Futuristic 6-minute visual spectacle with synthwave score & CGI.',
+        descMl: 'ഭാവിയെക്കുറിച്ചുള്ള ആകാംക്ഷ നിറഞ്ഞ 6 മിനിറ്റ് സയൻസ് ഫിക്ഷൻ സിനിമ.',
+        projectTitleMl: 'സിഗ്നൽ 2099 (Signal 2099)',
+        projectTitleEn: 'Signal 2099',
+        genre: 'Sci-Fi Drama • 2.39:1 Cinemascope',
+        loglineMl: 'ഭൂമിയിൽ അവസാനമായി അവശേഷിക്കുന്ന റേഡിയോ ടവറിൽ നിന്ന് ബഹിരാകാശത്തേക്ക് ഒരു സന്ദേശം അയക്കാനുള്ള പോരാട്ടം.',
+        loglineEn: 'A lone engineer races against time to send one final human message from Earth’s last radio tower.',
+        scenesMl: [
+          { id: 'sc1', title: 'സീൻ 01: ശൂന്യമായ നഗരവും ടവറും', location: 'ഭാവിയിലെ തകർന്ന നഗരം (CGI)', stage: 'Completed', duration: 65, camera: 'Epic Crane Shot, Teal & Orange', dialogue: 'ഭൂമിയിൽ നിന്നും അവസാന സിഗ്നൽ...' },
+          { id: 'sc2', title: 'സീൻ 02: AI റോബോട്ടുമായുള്ള സംഭാഷണം', location: 'കൺട്രോൾ റൂം', stage: 'Filming', duration: 95, camera: 'Over-the-shoulder, Hologram Glow', dialogue: 'ബാറ്ററി ഇനി 10 ശതമാനം മാത്രം.' },
+          { id: 'sc3', title: 'സീൻ 03: ഇമോഷണൽ സിന്ത് പാട്ട് (Song)', location: 'ടവർ മുകൾഭാഗം', stage: 'Pre-Production', duration: 100, camera: '360 Orbit, Starry Sky VFX', dialogue: '[പാട്ട്: "നക്ഷത്രങ്ങൾക്കപ്പുറം നാം..."]' },
+          { id: 'sc4', title: 'സീൻ 04: സിഗ്നൽ വിജയവും മറുപടിയും', location: 'കൺട്രോൾ റൂം', stage: 'Pre-Production', duration: 100, camera: 'Tight Close-up, Screen Reflection', dialogue: 'മറുപടി വന്നു... നമ്മൾ തനിച്ചല്ല!' }
+        ],
+        scenesEn: [
+          { id: 'sc1', title: 'Scene 01: The Last Radio Tower', location: 'Futuristic Ruined City (CGI)', stage: 'Completed', duration: 65, camera: 'Epic Crane Shot, Teal & Orange', dialogue: 'Transmitting Earth’s final signal...' },
+          { id: 'sc2', title: 'Scene 02: Dialogue with the AI', location: 'Control Room', stage: 'Filming', duration: 95, camera: 'Over-the-shoulder, Hologram Glow', dialogue: 'Power reserves at ten percent.' },
+          { id: 'sc3', title: 'Scene 03: Synthwave Sky Song', location: 'Tower Rooftop', stage: 'Pre-Production', duration: 100, camera: '360 Orbit, Starry Sky VFX', dialogue: '[Song: "Beyond the Quiet Stars..."]' },
+          { id: 'sc4', title: 'Scene 04: Incoming Reply Climax', location: 'Control Room', stage: 'Pre-Production', duration: 100, camera: 'Tight Close-up, Screen Reflection', dialogue: 'A reply came back... we are not alone!' }
+        ]
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      lang: 'ml',
+      activeTab: 'production',
+      filter: 'All',
+      projectTitle: 'മഴനിലാവിലെ നിഴൽ (Shadow in the Rain)',
+      projectGenre: 'Mystery Thriller • 2.39:1 Cinemascope',
+      projectLogline: 'അർദ്ധരാത്രിയിൽ റെയിൽവേ സ്റ്റേഷനിൽ ലഭിക്കുന്ന ഒരു അജ്ഞാത ഫോൺ കോൾ ഒരു യുവാവിന്റെ ജീവിതം മാറ്റിമറിക്കുന്നു.',
+      ytTitle: 'മഴനിലാവിലെ നിഴൽ | Malayalam 4K Short Film | Theater Experience',
+      ytTags: '#MalayalamShortFilm #CinemaForge #ThrillerMovie #4KCinema',
+      ytThumb: 'Close-up in neon rain holding a vintage phone + bold 3-word title',
+      crew: [
+        { id: 'c1', name: 'Arjun', role: 'Lead Actor / Hero', wardrobe: 'Dark Trench Coat & Watch' },
+        { id: 'c2', name: 'Meera', role: 'Director & DOP', wardrobe: 'Production Crew' }
+      ],
+      songs: [
+        { id: 'm1', title: 'കാണാത്ത തീരങ്ങൾ തേടി', mood: 'Atmospheric Melancholy', scene: 'Scene 02 Montage' }
+      ],
+      scenes: BLUEPRINTS[0].scenesMl.map((s) => ({ ...s })),
+      postChecklist: [
+        { id: 'p1', labelEn: 'Offline & Online Editing (Tight 5–7 min pacing)', labelMl: 'എഡിറ്റിംഗ് (5–7 മിനിറ്റ് വേഗതയുള്ള കട്ടുകൾ)', done: true },
+        { id: 'p2', labelEn: 'VFX, CGI & Green Screen Compositing', labelMl: 'വി.എഫ്.എക്സ് (VFX), CGI & ഗ്രീൻ സ്ക്രീൻ', done: false },
+        { id: 'p3', labelEn: 'Color Grading (DI) & 2.39:1 Cinema Letterbox', labelMl: 'കളർ ഗ്രേഡിംഗ് (DI) & 2.39:1 തിയേറ്റർ ഫ്രെയിം', done: false },
+        { id: 'p4', labelEn: 'Foley, Sound Design & Song/BGM Sync', labelMl: 'ഫോളി, സൗണ്ട് ഡിസൈൻ, പാട്ട് & BGM മിക്സിംഗ്', done: false },
+        { id: 'p5', labelEn: 'Malayalam & English Subtitles (CC)', labelMl: 'മലയാളം & ഇംഗ്ലീഷ് സബ്‌ടൈറ്റിലുകൾ', done: false },
+        { id: 'p6', labelEn: '4K 24fps Master Export for YouTube', labelMl: 'യൂട്യൂബിനായി 4K 24fps മാസ്റ്റർ എക്സ്പോർട്ട്', done: false }
+      ],
+      monetizeChecklist: [
+        { id: 'y1', labelEn: '100% Original Script & Visuals (No Reused Content)', labelMl: '100% ഒറിജിനൽ കഥയും ദൃശ്യങ്ങളും (കോപ്പിറൈറ്റ് പ്രശ്നങ്ങളില്ല)', done: true },
+        { id: 'y2', labelEn: 'Copyright-Free / Licensed Songs & BGM Verified', labelMl: 'കോപ്പിറൈറ്റ് ഫ്രീ പാട്ടുകളും BGM-ഉം ഉറപ്പാക്കി', done: false },
+        { id: 'y3', labelEn: 'Strong 15-Second Opening Hook for Watch Time', labelMl: 'ആദ്യ 15 സെക്കൻഡിൽ പ്രേക്ഷകരെ പിടിച്ചിരുത്തുന്ന ഹുക്ക്', done: false },
+        { id: 'y4', labelEn: 'High-Contrast Thumbnail & Bilingual Title/Tags', labelMl: 'ആകർഷകമായ തംബ്‌നെയിലും ടൈറ്റിലും', done: false }
+      ]
+    };
+
+    let state = loadState();
+    let previewIndex = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.scenes)) {
+            return { ...DEFAULT_STATE, ...parsed };
+          }
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function getStageBadgeClass(stage) {
+      switch (stage) {
+        case 'Pre-Production': return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+        case 'Filming': return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        case 'Post-Production': return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+        case 'Completed': return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        default: return 'bg-slate-800 text-slate-300 border-slate-700';
+      }
+    }
+
+    function renderLanguage() {
+      const t = I18N[state.lang];
+      document.getElementById('ui-step-badge').textContent = t.stepBadge;
+      document.getElementById('ui-app-title').textContent = t.appTitle;
+      document.getElementById('ui-preview-btn').textContent = t.previewBtn;
+      document.getElementById('ui-export-btn').textContent = t.exportBtn;
+      document.getElementById('ui-runtime-label').textContent = t.runtimeLabel;
+
+      const tabBtns = document.querySelectorAll('.stage-tab');
+      tabBtns.forEach((btn, idx) => {
+        if (t.tabs[idx]) btn.textContent = t.tabs[idx];
+      });
+
+      document.getElementById('ui-trend-heading').textContent = t.trendHeading;
+      document.getElementById('ui-trend-sub').textContent = t.trendSub;
+      document.getElementById('ui-story-heading').textContent = t.storyHeading;
+      document.getElementById('ui-lbl-proj-title').textContent = t.lblProjTitle;
+      document.getElementById('ui-lbl-genre').textContent = t.lblGenre;
+      document.getElementById('ui-lbl-logline').textContent = t.lblLogline;
+      document.getElementById('ui-crew-heading').textContent = t.crewHeading;
+      document.getElementById('ui-songs-heading').textContent = t.songsHeading;
+      document.getElementById('ui-stat-total-lbl').textContent = t.statTotal;
+      document.getElementById('ui-stat-pre-lbl').textContent = t.statPre;
+      document.getElementById('ui-stat-filming-lbl').textContent = t.statFilming;
+      document.getElementById('ui-stat-completed-lbl').textContent = t.statCompleted;
+      document.getElementById('ui-add-scene-heading').textContent = t.addSceneHeading;
+      document.getElementById('ui-lbl-scene-title').textContent = t.lblSceneTitle;
+      document.getElementById('ui-lbl-scene-loc').textContent = t.lblSceneLoc;
+      document.getElementById('ui-lbl-scene-stage').textContent = t.lblSceneStage;
+      document.getElementById('ui-lbl-scene-dur').textContent = t.lblSceneDur;
+      document.getElementById('ui-lbl-scene-cam').textContent = t.lblSceneCam;
+      document.getElementById('ui-lbl-scene-dial').textContent = t.lblSceneDial;
+      document.getElementById('ui-add-scene-btn').textContent = t.addSceneBtn;
+      document.getElementById('ui-board-heading').textContent = t.boardHeading;
+      document.getElementById('ui-post-heading').textContent = t.postHeading;
+      document.getElementById('ui-post-sub').textContent = t.postSub;
+      document.getElementById('ui-yt-heading').textContent = t.ytHeading;
+      document.getElementById('ui-lbl-yt-title').textContent = t.lblYtTitle;
+      document.getElementById('ui-lbl-yt-tags').textContent = t.lblYtTags;
+      document.getElementById('ui-lbl-yt-thumb').textContent = t.lblYtThumb;
+      document.getElementById('ui-monetize-heading').textContent = t.monetizeHeading;
+
+      document.getElementById('lang-ml').className = state.lang === 'ml'
+        ? 'px-3 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 cursor-pointer'
+        : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-300 hover:text-white cursor-pointer';
+      document.getElementById('lang-en').className = state.lang === 'en'
+        ? 'px-3 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 cursor-pointer'
+        : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-300 hover:text-white cursor-pointer';
+    }
+
+    function renderTabs() {
+      document.querySelectorAll('.stage-tab').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 cursor-pointer'
+          : 'stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 cursor-pointer';
+      });
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== 'tab-' + state.activeTab);
+      });
+    }
+
+    function renderRuntime() {
+      const totalSec = state.scenes.reduce((acc, s) => acc + (Number(s.duration) || 45), 0);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      const pct = Math.min(100, Math.round((totalSec / 360) * 100));
+      document.getElementById('runtime-readout').textContent = `${mins}m ${String(secs).padStart(2, '0')}s / 6m 00s`;
+      document.getElementById('runtime-bar').style.width = pct + '%';
+    }
+
+    function renderBlueprints() {
+      const t = I18N[state.lang];
+      const grid = document.getElementById('blueprint-grid');
+      grid.innerHTML = '';
+      BLUEPRINTS.forEach((bp) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3';
+        const title = state.lang === 'ml' ? bp.titleMl : bp.titleEn;
+        const desc = state.lang === 'ml' ? bp.descMl : bp.descEn;
+        card.innerHTML = `
+          <div>
+            <h4 class="text-sm font-semibold text-white">${title}</h4>
+            <p class="text-xs text-slate-400 mt-1">${desc}</p>
+          </div>
+        `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full py-2 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-xs font-semibold text-amber-300 transition-colors cursor-pointer';
+        btn.textContent = t.loadBlueprint;
+        btn.addEventListener('click', () => {
+          state.projectTitle = state.lang === 'ml' ? bp.projectTitleMl : bp.projectTitleEn;
+          state.projectGenre = bp.genre;
+          state.projectLogline = state.lang === 'ml' ? bp.loglineMl : bp.loglineEn;
+          state.scenes = (state.lang === 'ml' ? bp.scenesMl : bp.scenesEn).map((s) => ({ ...s }));
+          saveState();
+          document.getElementById('export-script-btn').addEventListener('click', () => {
+      const lines = [
+        '=== ' + state.projectTitle + ' ===',
+        'Genre: ' + state.projectGenre,
+        'Logline: ' + state.projectLogline,
+        '',
+        '--- CAST & CREW ---',
+        ...state.crew.map((c) => `- ${c.name} (${c.role}) | Wardrobe: ${c.wardrobe || 'N/A'}`),
+        '',
+        '--- SONGS & LYRICS ---',
+        ...state.songs.map((m) => `- ${m.title} [${m.mood}] (${m.scene || 'Full Film'})\n  ${m.lyrics || ''}`),
+        '',
+        '--- SCENES & AI VIDEO PROMPTS ---',
+        ...state.scenes.map((sc, i) => `${i + 1}. ${sc.title} (${sc.duration || 45}s) | ${sc.location} | ${sc.stage}\n   Camera: ${sc.camera}\n   Dialogue/Cue: ${sc.dialogue}\n   AI Prompt: Cinematic 4K 2.39:1 theater film shot: ${sc.title} at ${sc.location}. ${sc.camera}.`),
+        '',
+        '--- YOUTUBE SEO ---',
+        'Title: ' + state.ytTitle,
+        'Tags: ' + state.ytTags,
+        'Thumbnail: ' + state.ytThumb
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cinemaforge_production_plan.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(state.lang === 'ml' ? 'പ്രൊഡക്ഷൻ സ്ക്രിപ്റ്റ് ഡൗൺലോഡ് ചെയ്തു!' : 'Production Script Exported!');
+    });
+
+    renderAll();
+          showToast(state.lang === 'ml' ? '6 മിനിറ്റ് സിനിമാ പ്ലാൻ ലോഡ് ചെയ്തു!' : '6-Minute Blueprint Loaded!');
+        });
+        card.appendChild(btn);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderInputs() {
+      document.getElementById('project-title').value = state.projectTitle;
+      document.getElementById('project-genre').value = state.projectGenre;
+      document.getElementById('project-logline').value = state.projectLogline;
+      document.getElementById('yt-title').value = state.ytTitle;
+      document.getElementById('yt-tags').value = state.ytTags;
+      document.getElementById('yt-thumb').value = state.ytThumb;
+    }
+
+    function renderCrewAndSongs() {
+      const t = I18N[state.lang];
+      const crewEl = document.getElementById('crew-list');
+      crewEl.innerHTML = '';
+      state.crew.forEach((member) => {
+        const div = document.createElement('div');
+        div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2';
+        div.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-white truncate">${member.name}</p>
+            <p class="text-xs text-amber-400">${member.role}</p>
+            <p class="text-xs text-slate-400 truncate">${member.wardrobe || ''}</p>
+          </div>
+        `;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'text-xs text-slate-400 hover:text-rose-400 px-2 py-1 cursor-pointer';
+        rm.textContent = t.remove;
+        rm.addEventListener('click', () => {
+          state.crew = state.crew.filter((c) => c.id !== member.id);
+          saveState();
+          renderCrewAndSongs();
+        });
+        div.appendChild(rm);
+        crewEl.appendChild(div);
+      });
+
+      const songEl = document.getElementById('song-list');
+      songEl.innerHTML = '';
+      state.songs.forEach((song) => {
+        const div = document.createElement('div');
+        div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2';
+        div.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-white">🎵 ${song.title}</p>
+            <p class="text-xs text-slate-400">${song.mood} • ${song.scene || 'Full Film'}</p>
+            ${song.lyrics ? `<p class="text-xs text-amber-200/80 mt-1 whitespace-pre-line">${song.lyrics}</p>` : ''}
+          </div>
+        `;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'text-xs text-slate-400 hover:text-rose-400 px-2 py-1 cursor-pointer';
+        rm.textContent = t.remove;
+        rm.addEventListener('click', () => {
+          state.songs = state.songs.filter((s) => s.id !== song.id);
+          saveState();
+          renderCrewAndSongs();
+        });
+        div.appendChild(rm);
+        songEl.appendChild(div);
+      });
+    }
+
+    function renderScenes() {
+      const t = I18N[state.lang];
+      document.getElementById('stat-total').textContent = state.scenes.length;
+      document.getElementById('stat-pre').textContent = state.scenes.filter((s) => s.stage === 'Pre-Production').length;
+      document.getElementById('stat-filming').textContent = state.scenes.filter((s) => s.stage === 'Filming').length;
+      document.getElementById('stat-completed').textContent = state.scenes.filter((s) => s.stage === 'Completed').length;
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = active
+          ? 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-slate-950 cursor-pointer'
+          : 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
+      });
+
+      const listEl = document.getElementById('scene-list');
+      const visible = state.filter === 'All'
+        ? state.scenes
+        : state.scenes.filter((s) => s.stage === state.filter);
+
+      if (visible.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-slate-900/60 border border-dashed border-slate-800 rounded-xl p-8 text-center text-sm text-slate-400">
+            ${state.lang === 'ml' ? 'ഈ ഘട്ടത്തിൽ സീനുകളൊന്നുമില്ല.' : 'No scenes in this stage yet.'}
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      visible.forEach((scene) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 space-y-1';
+
+        const title = document.createElement('h3');
+        title.className = 'font-semibold text-white text-sm sm:text-base';
+        title.textContent = scene.title;
+
+        const meta = document.createElement('div');
+        meta.className = 'flex flex-wrap items-center gap-2 text-xs';
+        meta.innerHTML = `
+          <span class="text-slate-400">📍 ${scene.location}</span>
+          <span class="text-slate-400">⏱ ${scene.duration || 45}s</span>
+          <span class="text-slate-400">🎥 ${scene.camera || '2.39:1 Cinema'}</span>
+          <span class="font-medium px-2.5 py-0.5 rounded-full border ${getStageBadgeClass(scene.stage)}">${scene.stage}</span>
+        `;
+
+        const dial = document.createElement('p');
+        dial.className = 'text-xs text-amber-200/80 italic';
+        dial.textContent = scene.dialogue ? `"${scene.dialogue}"` : '';
+
+        info.appendChild(title);
+        info.appendChild(meta);
+        if (scene.dialogue) info.appendChild(dial);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap items-center gap-2 shrink-0';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer';
+        copyBtn.textContent = t.copyPrompt;
+        copyBtn.addEventListener('click', () => {
+          const prompt = `Cinematic 4K 2.39:1 theater film shot: ${scene.title} at ${scene.location}. Camera & lighting: ${scene.camera || 'Anamorphic wide, dramatic cinema lighting'}. Mood/Audio cue: ${scene.dialogue || 'Dramatic atmosphere'}. Ultra-realistic film grain, 24fps.`;
+          copyText(prompt);
+          showToast(state.lang === 'ml' ? 'AI വീഡിയോ പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!' : 'AI Video Prompt Copied!');
+        });
+
+        const select = document.createElement('select');
+        select.className = 'rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400';
+        ['Pre-Production', 'Filming', 'Post-Production', 'Completed'].forEach((optVal) => {
+          const opt = document.createElement('option');
+          opt.value = optVal;
+          opt.textContent = optVal;
+          if (scene.stage === optVal) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.addEventListener('change', (e) => {
+          scene.stage = e.target.value;
+          saveState();
+          renderScenes();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer';
+        delBtn.textContent = t.remove;
+        delBtn.addEventListener('click', () => {
+          state.scenes = state.scenes.filter((s) => s.id !== scene.id);
+          saveState();
+          renderRuntime();
+          renderScenes();
+        });
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(select);
+        actions.appendChild(delBtn);
+
+        card.appendChild(info);
+        card.appendChild(actions);
+        listEl.appendChild(card);
+      });
+    }
+
+    function renderChecklists() {
+      const postEl = document.getElementById('post-checklist');
+      postEl.innerHTML = '';
+      let doneCount = 0;
+      state.postChecklist.forEach((item) => {
+        if (item.done) doneCount++;
+        const row = document.createElement('label');
+        row.className = 'flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3.5 cursor-pointer hover:border-slate-700';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = item.done;
+        cb.className = 'w-4 h-4 accent-amber-500';
+        cb.addEventListener('change', () => {
+          item.done = cb.checked;
+          saveState();
+          renderChecklists();
+        });
+        const span = document.createElement('span');
+        span.className = item.done ? 'text-sm text-slate-400 line-through' : 'text-sm text-slate-100';
+        span.textContent = state.lang === 'ml' ? item.labelMl : item.labelEn;
+        row.appendChild(cb);
+        row.appendChild(span);
+        postEl.appendChild(row);
+      });
+      document.getElementById('post-progress-badge').textContent = `${doneCount} / ${state.postChecklist.length}`;
+
+      const monEl = document.getElementById('monetize-checklist');
+      monEl.innerHTML = '';
+      state.monetizeChecklist.forEach((item) => {
+        const row = document.createElement('label');
+        row.className = 'flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3.5 cursor-pointer hover:border-slate-700';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = item.done;
+        cb.className = 'w-4 h-4 accent-emerald-500';
+        cb.addEventListener('change', () => {
+          item.done = cb.checked;
+          saveState();
+          renderChecklists();
+        });
+        const span = document.createElement('span');
+        span.className = item.done ? 'text-sm text-emerald-300' : 'text-sm text-slate-100';
+        span.textContent = state.lang === 'ml' ? item.labelMl : item.labelEn;
+        row.appendChild(cb);
+        row.appendChild(span);
+        monEl.appendChild(row);
+      });
+    }
+
+    function renderPreviewSlide() {
+      const scenes = state.scenes;
+      if (scenes.length === 0) return;
+      if (previewIndex >= scenes.length) previewIndex = 0;
+      if (previewIndex < 0) previewIndex = scenes.length - 1;
+      const s = scenes[previewIndex];
+      document.getElementById('preview-scene-meta').textContent = `SCENE ${previewIndex + 1} • ${s.duration || 45}s`;
+      document.getElementById('preview-cam-meta').textContent = s.camera || '2.39:1 Cinemascope';
+      document.getElementById('preview-scene-title').textContent = s.title;
+      document.getElementById('preview-scene-loc').textContent = s.location;
+      document.getElementById('preview-subtitle').textContent = s.dialogue || state.projectTitle;
+      document.getElementById('preview-counter').textContent = `${previewIndex + 1} / ${scenes.length}`;
+    }
+
+    function renderAll() {
+      renderLanguage();
+      renderTabs();
+      renderRuntime();
+      renderBlueprints();
+      renderInputs();
+      renderCrewAndSongs();
+      renderScenes();
+      renderChecklists();
+    }
+
+    // Event Listeners
+    document.getElementById('lang-ml').addEventListener('click', () => {
+      state.lang = 'ml';
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('lang-en').addEventListener('click', () => {
+      state.lang = 'en';
+      saveState();
+      renderAll();
+    });
+
+    document.querySelectorAll('.stage-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        saveState();
+        renderTabs();
+      });
+    });
+
+    ['project-title', 'project-genre', 'project-logline', 'yt-title', 'yt-tags', 'yt-thumb'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        const map = {
+          'project-title': 'projectTitle',
+          'project-genre': 'projectGenre',
+          'project-logline': 'projectLogline',
+          'yt-title': 'ytTitle',
+          'yt-tags': 'ytTags',
+          'yt-thumb': 'ytThumb'
+        };
+        state[map[id]] = e.target.value;
+        saveState();
+      });
+    });
+
+    document.getElementById('crew-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('crew-name').value.trim();
+      const role = document.getElementById('crew-role').value.trim();
+      const wardrobe = document.getElementById('crew-wardrobe').value.trim();
+      if (!name || !role) return;
+      state.crew.push({ id: 'c-' + Date.now(), name, role, wardrobe });
+      saveState();
+      renderCrewAndSongs();
+      e.target.reset();
+    });
+
+    document.getElementById('song-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('song-title').value.trim();
+      const mood = document.getElementById('song-mood').value.trim();
+      const scene = document.getElementById('song-scene').value.trim();
+      const lyrics = document.getElementById('song-lyrics').value.trim();
+      if (!title || !mood) return;
+      state.songs.push({ id: 'm-' + Date.now(), title, mood, scene, lyrics });
+      saveState();
+      renderCrewAndSongs();
+      e.target.reset();
+    });
+
+    document.getElementById('scene-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('scene-title').value.trim();
+      const location = document.getElementById('scene-location').value.trim();
+      const stage = document.getElementById('scene-stage').value;
+      const duration = Number(document.getElementById('scene-duration').value) || 45;
+      const camera = document.getElementById('scene-camera').value.trim() || '2.39:1 Cinemascope';
+      const dialogue = document.getElementById('scene-dialogue').value.trim();
+      if (!title || !location) return;
+      state.scenes.push({
+        id: 'scene-' + Date.now(),
+        title,
+        location,
+        stage,
+        duration,
+        camera,
+        dialogue
+      });
+      saveState();
+      renderRuntime();
+      renderScenes();
+      e.target.reset();
+      document.getElementById('scene-duration').value = '45';
+    });
+
+    document.getElementById('filter-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      state.filter = btn.dataset.filter;
+      saveState();
+      renderScenes();
+    });
+
+    document.getElementById('open-preview-btn').addEventListener('click', () => {
+      if (state.scenes.length === 0) {
+        showToast(state.lang === 'ml' ? 'ആദ്യം ഒരു സീൻ ചേർക്കുക!' : 'Add a scene first!');
+        return;
+      }
+      previewIndex = 0;
+      renderPreviewSlide();
+      const modal = document.getElementById('preview-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('close-preview-btn').addEventListener('click', () => {
+      const modal = document.getElementById('preview-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('prev-slide-btn').addEventListener('click', () => {
+      previewIndex--;
+      renderPreviewSlide();
+    });
+
+    document.getElementById('next-slide-btn').addEventListener('click', () => {
+      previewIndex++;
+      renderPreviewSlide();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

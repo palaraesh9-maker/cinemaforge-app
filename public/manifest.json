@@ -1,0 +1,9 @@
+{
+  "name": "CinemaForge Film Production",
+  "short_name": "CinemaForge",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#f59e0b",
+  "description": "5-7 Min YouTube Cinema Production Studio in Malayalam & English"
+}
