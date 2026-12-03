@@ -75,6 +75,29 @@
 
     <!-- TAB 1: DEVELOPMENT & TRENDING TOPICS -->
     <section id="tab-development" class="tab-panel mt-6 space-y-6 hidden">
+      <!-- Live YouTube Trends + Gemini AI Generator -->
+      <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-amber-300">✨ Live YouTube Trends & AI Movie Generator</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Fetch today's top YouTube trends and generate a 5–7 min movie with Character Continuity.</p>
+          </div>
+          <button type="button" id="fetch-trends-btn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold cursor-pointer">
+            🔥 Fetch Today's Trends
+          </button>
+        </div>
+        <div id="live-trends-list" class="flex flex-wrap gap-2"></div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input id="ai-topic-input" type="text" placeholder="Enter or pick a trending topic..." class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <button type="button" id="ai-generate-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer shrink-0">
+            🎬 Generate 5–7 Min Movie (AI)
+          </button>
+        </div>
+        <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🔒 Character & Location Continuity Bible</h3>
+          <div id="continuity-bible-content" class="text-xs text-slate-300 space-y-1"></div>
+        </div>
+      </div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
         <h2 id="ui-trend-heading" class="text-base font-semibold text-white mb-1">High-Retention YouTube Movie Blueprints (5–7 Min)</h2>
         <p id="ui-trend-sub" class="text-xs text-slate-400 mb-4">Pick a trending format to auto-generate a complete 5–7 minute theater-style scene & song plan in your chosen language.</p>
@@ -686,6 +709,83 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast(state.lang === 'ml' ? 'പ്രൊഡക്ഷൻ സ്ക്രിപ്റ്റ് ഡൗൺലോഡ് ചെയ്തു!' : 'Production Script Exported!');
+    });
+
+    document.getElementById('fetch-trends-btn').addEventListener('click', async () => {
+      const box = document.getElementById('live-trends-list');
+      box.innerHTML = '<span class="text-xs text-amber-300">Fetching live YouTube trends...</span>';
+      try {
+        const res = await fetch('/api/trends/today');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to fetch trends');
+        box.innerHTML = '';
+        (data.trends || []).slice(0, 6).forEach((tr) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-xs text-slate-200 text-left cursor-pointer';
+          b.textContent = '🔥 ' + tr.title.slice(0, 48);
+          b.addEventListener('click', () => {
+            document.getElementById('ai-topic-input').value = tr.title;
+          });
+          box.appendChild(b);
+        });
+      } catch (err) {
+        box.innerHTML = `<span class="text-xs text-rose-400">${err.message}</span>`;
+      }
+    });
+
+    document.getElementById('ai-generate-btn').addEventListener('click', async () => {
+      const topic = document.getElementById('ai-topic-input').value.trim() || state.projectTitle;
+      const btn = document.getElementById('ai-generate-btn');
+      btn.disabled = true;
+      const oldText = btn.textContent;
+      btn.textContent = state.lang === 'ml' ? '⏳ AI സിനിമ തയ്യാറാക്കുന്നു...' : '⏳ Generating Movie...';
+      try {
+        const res = await fetch('/api/generate-movie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, language: state.lang })
+        });
+        const movie = await res.json();
+        if (!res.ok) throw new Error(movie.error || 'AI generation failed');
+
+        state.projectTitle = movie.projectTitle || state.projectTitle;
+        state.projectGenre = movie.projectGenre || state.projectGenre;
+        state.projectLogline = movie.projectLogline || state.projectLogline;
+        if (Array.isArray(movie.songs)) {
+          state.songs = movie.songs.map((s, i) => ({ id: 'm-' + Date.now() + '-' + i, ...s }));
+        }
+        if (Array.isArray(movie.scenes)) {
+          state.scenes = movie.scenes.map((sc, i) => ({ id: 'sc-' + Date.now() + '-' + i, ...sc }));
+        }
+        if (movie.continuityBible?.characters) {
+          state.crew = movie.continuityBible.characters.map((c, i) => ({
+            id: 'c-' + Date.now() + '-' + i,
+            name: c.name,
+            role: c.role,
+            wardrobe: `${c.appearance} | ${c.outfit}`
+          }));
+          const bibleBox = document.getElementById('continuity-bible-box');
+          const bibleContent = document.getElementById('continuity-bible-content');
+          bibleBox.classList.remove('hidden');
+          bibleContent.innerHTML = movie.continuityBible.characters
+            .map((c) => `<p>• <b>${c.name}</b> (${c.role}): ${c.appearance} — <i>${c.outfit}</i></p>`)
+            .join('');
+        }
+        if (movie.youtube) {
+          state.ytTitle = movie.youtube.title || state.ytTitle;
+          state.ytTags = movie.youtube.tags || state.ytTags;
+          state.ytThumb = movie.youtube.thumbnailConcept || state.ytThumb;
+        }
+        saveState();
+        renderAll();
+        showToast(state.lang === 'ml' ? 'സമ്പൂർണ്ണ സിനിമയും തുടർച്ചയും തയ്യാറായി!' : 'Full Movie & Continuity Generated!');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     });
 
     renderAll();
