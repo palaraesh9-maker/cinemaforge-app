@@ -25,6 +25,23 @@ function writeDB(data) {
   fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
 }
 
+async function getTopTodayTrends(region = 'IN') {
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) return [];
+  const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=${region}&maxResults=10&key=${apiKey}`;
+  const response = await fetch(url);
+  const json = await response.json();
+  if (!response.ok || !Array.isArray(json.items)) return [];
+  return json.items
+    .map((item) => ({
+      id: item.id,
+      title: item.snippet.title,
+      channel: item.snippet.channelTitle,
+      views: Number(item.statistics?.viewCount || 0)
+    }))
+    .sort((a, b) => b.views - a.views);
+}
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -33,43 +50,45 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Fetch today's strongest live YouTube trends on demand
 app.get('/api/trends/today', async (req, res) => {
-  const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) {
-    return res.status(400).json({ error: 'YOUTUBE_API_KEY is not set in Render Environment.' });
-  }
   try {
-    const region = req.query.region || 'IN';
-    const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=${region}&maxResults=10&key=${apiKey}`;
-    const response = await fetch(url);
-    const json = await response.json();
-    if (!response.ok) {
-      return res.status(502).json({ error: json.error?.message || 'YouTube API error' });
+    const trends = await getTopTodayTrends(req.query.region || 'IN');
+    if (trends.length === 0) {
+      return res.status(400).json({ error: 'Could not fetch YouTube trends. Check YOUTUBE_API_KEY.' });
     }
-    const trends = (json.items || []).map((item) => ({
-      id: item.id,
-      title: item.snippet.title,
-      channel: item.snippet.channelTitle,
-      views: Number(item.statistics?.viewCount || 0)
-    }));
     res.json({ fetchedAt: new Date().toISOString(), trends });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Generate a 5-7 min movie script with Character Continuity Bible using Gemini AI
+// Auto-pick the highest-potential monetizable trend & generate a 5-7 min movie
 app.post('/api/generate-movie', async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(400).json({ error: 'GEMINI_API_KEY is not set in Render Environment.' });
   }
-  const { topic, language = 'ml' } = req.body || {};
+
+  let { topic, language = 'ml' } = req.body || {};
+  let pickedTrend = topic;
+  let liveTrendsList = [];
+
+  if (!pickedTrend) {
+    try {
+      liveTrendsList = await getTopTodayTrends('IN');
+    } catch (e) {}
+  }
+
   const targetLang = language === 'ml' ? 'Malayalam' : 'English';
+  const trendContext = pickedTrend
+    ? `Use this exact topic: "${pickedTrend}".`
+    : liveTrendsList.length > 0
+      ? `Today's top YouTube trends by views are: ${liveTrendsList.slice(0, 6).map((t) => `"${t.title}" (${t.views} views)`).join('; ')}. Automatically pick the ONE trend/theme with the highest YouTube storytelling & fast-monetization potential (avoiding copyrighted news/celebrity defamation, turning it into a 100% original dramatic/thriller/emotional cinema story).`
+      : `Automatically pick a viral, high-retention 2026 YouTube storytelling theme (such as Mystery Thriller or Emotional AI/Family Drama) ideal for fast monetization.`;
 
   const systemPrompt = `You are a professional Hollywood & Malayalam film director.
-Create a complete 5 to 7 minute (total 330 to 400 seconds) theater-style short movie inspired by this trending topic: "${topic || 'Mystery Thriller'}".
+${trendContext}
+Create a complete 5 to 7 minute (total 330 to 400 seconds) theater-style short movie.
 Write titles, logline, dialogues, song lyrics, and YouTube metadata in ${targetLang} (with cinematic English imagePrompts).
 CRITICAL CONTINUITY RULE: Define exact character appearances (face, age, hair, outfit) and locations in continuityBible, and repeat those exact visual details in every scene's imagePrompt so characters never change appearance.
 Include:
@@ -78,6 +97,7 @@ Include:
 - Final Scene: End Credits (20s)
 Return ONLY valid JSON matching this schema:
 {
+  "selectedTrend": "string",
   "projectTitle": "string",
   "projectGenre": "string",
   "projectLogline": "string",
