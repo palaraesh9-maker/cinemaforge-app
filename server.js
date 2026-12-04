@@ -93,7 +93,10 @@ app.post('/api/generate-movie', async (req, res) => {
     } catch (e) {}
   }
 
-  const targetLang = language === 'ml' ? 'Malayalam' : 'English';
+  const targetLang = language === 'ml'
+    ? 'Malayalam (USE MALAYALAM UNICODE SCRIPT മലയാളം for projectTitle, logline, scene titles, dialogues, song lyrics, and YouTube title)'
+    : 'English';
+
   const trendContext = pickedTrend
     ? `Use this exact topic: "${pickedTrend}".`
     : liveTrendsList.length > 0
@@ -103,11 +106,11 @@ app.post('/api/generate-movie', async (req, res) => {
   const systemPrompt = `You are a professional Hollywood & Malayalam film director.
 ${trendContext}
 Create a complete 5 to 7 minute (total 330 to 400 seconds) theater-style short movie.
-Write titles, logline, dialogues, song lyrics, and YouTube metadata in ${targetLang} (with cinematic English imagePrompts).
+LANGUAGE REQUIREMENT: Write projectTitle, projectLogline, scene titles, dialogues, song lyrics, and youtube.title strictly in ${targetLang}. Keep camera and imagePrompt in English for AI image generation.
 CRITICAL CONTINUITY RULE: Define exact character appearances (face, age, hair, outfit) and locations in continuityBible, and repeat those exact visual details in every scene's imagePrompt so characters never change appearance.
 Include:
 - Scene 1: Opening Title Card (15s)
-- Scenes 2 to 7: Story scenes including a 15s opening hook, a montage song scene, and climax
+- Scenes 2 to 7: Story scenes including a 15s-25s opening hook, a montage song scene, and climax
 - Final Scene: End Credits (20s)
 Return ONLY valid JSON matching this schema (no extra text):
 {
@@ -148,10 +151,7 @@ Return ONLY valid JSON matching this schema (no extra text):
     } else if (groqKey) {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${groqKey}`
-        },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
         body: JSON.stringify({
           model: 'openai/gpt-oss-120b',
           messages: [{ role: 'user', content: systemPrompt }],
@@ -159,9 +159,7 @@ Return ONLY valid JSON matching this schema (no extra text):
         })
       });
       const data = await response.json();
-      if (!response.ok) {
-        return res.status(502).json({ error: data.error?.message || 'Groq API error' });
-      }
+      if (!response.ok) return res.status(502).json({ error: data.error?.message || 'Groq API error' });
       rawText = data.choices?.[0]?.message?.content;
     } else {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`;
@@ -174,9 +172,7 @@ Return ONLY valid JSON matching this schema (no extra text):
         })
       });
       const data = await response.json();
-      if (!response.ok) {
-        return res.status(502).json({ error: data.error?.message || 'Gemini API error' });
-      }
+      if (!response.ok) return res.status(502).json({ error: data.error?.message || 'Gemini API error' });
       rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
     }
 
@@ -190,6 +186,62 @@ Return ONLY valid JSON matching this schema (no extra text):
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// Step 3: A-to-Z Automated Quality & Continuity Validator
+app.post('/api/validate-a2z', (req, res) => {
+  const { projectTitle, projectLogline, crew = [], songs = [], scenes = [], ytTitle, ytTags, ytThumb } = req.body || {};
+
+  const totalSec = scenes.reduce((acc, s) => acc + (Number(s.duration) || 0), 0);
+  const hasTitleCard = scenes.length > 0 && /title/i.test(scenes[0].title || '') || /ടൈറ്റിൽ/i.test(scenes[0]?.title || '');
+  const hasEndCredits = scenes.length > 1 && (/credit/i.test(scenes[scenes.length - 1].title || '') || /ക്രെഡിറ്റ്/i.test(scenes[scenes.length - 1]?.title || ''));
+  const allHaveCamAndLoc = scenes.length >= 4 && scenes.every((s) => (s.location || '').trim().length > 1 && (s.camera || '').trim().length > 2);
+  const storyScenesHaveDialogue = scenes.slice(1, -1).every((s) => (s.dialogue || '').trim().length > 2);
+  const hasContinuityCrew = crew.length >= 2 && crew.every((c) => (c.wardrobe || '').trim().length > 2);
+  const hasSongWithLyrics = songs.length >= 1 && songs.some((m) => (m.title || '').trim().length > 1);
+  const hasYouTubeSeo = Boolean((ytTitle || '').trim() && (ytTags || '').trim() && (ytThumb || '').trim() && (projectTitle || '').trim() && (projectLogline || '').trim());
+
+  const checks = [
+    {
+      id: 'runtime',
+      ok: totalSec >= 300 && totalSec <= 420,
+      labelMl: `ദൈർഘ്യം 5–7 മിനിറ്റ് (${Math.floor(totalSec / 60)}m ${totalSec % 60}s)`,
+      labelEn: `Runtime 5–7 min (${Math.floor(totalSec / 60)}m ${totalSec % 60}s)`
+    },
+    {
+      id: 'bookends',
+      ok: hasTitleCard && hasEndCredits,
+      labelMl: 'Opening Title Card & End Credits ഉൾപ്പെടുത്തിയിട്ടുണ്ട്',
+      labelEn: 'Opening Title Card & End Credits present'
+    },
+    {
+      id: 'continuity',
+      ok: hasContinuityCrew && allHaveCamAndLoc,
+      labelMl: 'കഥാപാത്ര തുടർച്ച (Continuity), ലൊക്കേഷൻ & ക്യാമറ കൃത്യമാണ്',
+      labelEn: 'Character Continuity, Locations & Camera specs complete'
+    },
+    {
+      id: 'audio',
+      ok: storyScenesHaveDialogue && hasSongWithLyrics,
+      labelMl: 'എല്ലാ സീനുകളിലും സംഭാഷണവും സിനിമയിലെ പാട്ടും ഉണ്ട്',
+      labelEn: 'All story scenes have dialogue & song cue'
+    },
+    {
+      id: 'youtube',
+      ok: hasYouTubeSeo,
+      labelMl: 'YouTube High-CTR Title, Tags & Thumbnail ആശയം പൂർണ്ണമാണ്',
+      labelEn: 'YouTube High-CTR Title, Tags & Thumbnail concept ready'
+    }
+  ];
+
+  const passedCount = checks.filter((c) => c.ok).length;
+  res.json({
+    passedCount,
+    totalChecks: checks.length,
+    scorePercent: Math.round((passedCount / checks.length) * 100),
+    readyToRender: passedCount === checks.length,
+    checks
+  });
 });
 
 app.get('/api/projects', (req, res) => {
