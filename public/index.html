@@ -171,6 +171,19 @@
 
     <!-- TAB 3: PRODUCTION & CLIPS (Includes Step 1 Scene Board) -->
     <section id="tab-production" class="tab-panel mt-6">
+      <!-- Step 3: A-to-Z Auto-Validator -->
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 mb-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-emerald-300">✅ A-to-Z Auto-Validator</h2>
+            <p class="text-xs text-slate-400">Automatically checks 5–7 min runtime, continuity, title cards, dialogues, songs & YouTube SEO.</p>
+          </div>
+          <button type="button" id="run-a2z-btn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+            🔍 Run A-to-Z Check
+          </button>
+        </div>
+        <div id="a2z-results" class="hidden space-y-2 pt-2"></div>
+      </div>
       <!-- Summary Stats -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" aria-label="Production Summary">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -709,6 +722,44 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast(state.lang === 'ml' ? 'പ്രൊഡക്ഷൻ സ്ക്രിപ്റ്റ് ഡൗൺലോഡ് ചെയ്തു!' : 'Production Script Exported!');
+    });
+
+    document.getElementById('run-a2z-btn').addEventListener('click', async () => {
+      const box = document.getElementById('a2z-results');
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs text-amber-300">Checking A-to-Z accuracy...</p>';
+      try {
+        const res = await fetch('/api/validate-a2z', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectTitle: state.projectTitle,
+            projectLogline: state.projectLogline,
+            crew: state.crew,
+            songs: state.songs,
+            scenes: state.scenes,
+            ytTitle: state.ytTitle,
+            ytTags: state.ytTags,
+            ytThumb: state.ytThumb
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Validation failed');
+        const badgeColor = data.readyToRender ? 'text-emerald-300' : 'text-amber-300';
+        box.innerHTML = `
+          <div class="text-xs font-bold ${badgeColor} mb-2">
+            Score: ${data.scorePercent}% (${data.passedCount}/${data.totalChecks}) — ${data.readyToRender ? (state.lang === 'ml' ? 'വീഡിയോ നിർമ്മിക്കാൻ 100% തയ്യാർ!' : '100% Ready for Video Render!') : (state.lang === 'ml' ? 'ചില കാര്യങ്ങൾ കൂടി പൂർത്തിയാക്കാനുണ്ട്' : 'Needs minor fixes')}
+          </div>
+          ${data.checks.map((c) => `
+            <div class="flex items-center gap-2 text-xs bg-slate-950 border ${c.ok ? 'border-emerald-500/30 text-emerald-200' : 'border-rose-500/30 text-rose-300'} rounded-lg px-3 py-2">
+              <span>${c.ok ? '✅' : '⚠️'}</span>
+              <span>${state.lang === 'ml' ? c.labelMl : c.labelEn}</span>
+            </div>
+          `).join('')}
+        `;
+      } catch (err) {
+        box.innerHTML = `<p class="text-xs text-rose-400">${err.message}</p>`;
+      }
     });
 
     renderAll();
