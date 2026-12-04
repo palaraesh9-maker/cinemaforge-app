@@ -1,0 +1,57 @@
+name: Render CinemaForge Movie
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Movie Job ID'
+        required: true
+        default: 'latest'
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Malayalam Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: |
+          pip install edge-tts requests pillow
+
+      - name: Render Clips, Full Movie & Thumbnail
+        run: |
+          python3 scripts/render_movie.py
+
+      - name: Upload Movie & Clips Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinemaforge-movie-${{ github.run_number }}
+          path: |
+            output/Full_Movie_Final.mp4
+            output/Thumbnail.png
+            output/clips.zip
+          retention-days: 7
+
+      - name: Create GitHub Release for 1-Tap Download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: movie-${{ github.run_number }}
+          name: "Movie Release #${{ github.run_number }}"
+          files: |
+            output/Full_Movie_Final.mp4
+            output/Thumbnail.png
+            output/clips.zip
