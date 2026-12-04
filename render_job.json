@@ -1,0 +1,101 @@
+{
+  "language": "ml",
+  "projectTitle": "Mor Kareja Ho – The Heart's Pursuit",
+  "projectGenre": "Dramatic Thriller",
+  "scenes": [
+    {
+      "id": "sc-1796353474892-0",
+      "title": "Opening Title Card",
+      "location": "Mountain cliff edge at dusk",
+      "stage": "Pre-Production",
+      "duration": 15,
+      "camera": "Static wide shot with slow zoom on title",
+      "dialogue": "",
+      "imagePrompt": "Title card displaying 'മോർ കേരജാ ഹോ' in stylized Malayalam script, set against a dramatic silhouette of Arjun (short black hair, white shirt, navy jeans) standing on a cliff edge, stormy sky background, high contrast cinematic lighting."
+    },
+    {
+      "id": "sc-1796353474892-1",
+      "title": "Opening Hook",
+      "location": "Village street at sunset",
+      "stage": "Pre-Production",
+      "duration": 25,
+      "camera": "Steadicam tracking from behind, slowly zooming in on his face",
+      "dialogue": "Voiceover (Arjun): 'In a land where dreams are chased, one man walks toward his destiny.'",
+      "imagePrompt": "Wide shot of a dusty village street at golden hour, Arjun (28, short black hair, white cotton shirt, navy blue jeans, black sneakers) walking forward with a determined expression, warm orange light casting long shadows, dust particles visible in air, traditional houses lining the street."
+    },
+    {
+      "id": "sc-1796353474893-2",
+      "title": "Setup",
+      "location": "Abandoned warehouse interior",
+      "stage": "Pre-Production",
+      "duration": 65,
+      "camera": "Medium shot, slow dolly in as Meera approaches",
+      "dialogue": "Arjun: 'You came at the right time.'\nMeera: 'We need to find the truth before it's too late.'",
+      "imagePrompt": "Inside an abandoned warehouse, shafts of light pierce dusty air, Arjun (white shirt, navy jeans) leans against a broken wall, Meera (long wavy black hair, red silk saree with gold border, gold bangles) enters from the shadows, her expression hopeful, rusted metal and scattered crates in background."
+    },
+    {
+      "id": "sc-1796353474893-3",
+      "title": "Montage Song",
+      "location": "Riverbank at night",
+      "stage": "Pre-Production",
+      "duration": 35,
+      "camera": "Handheld steady cam circling, capturing fluid movements and reflections on water",
+      "dialogue": "",
+      "imagePrompt": "Nighttime riverbank under a full moon, gentle mist rising from water, Arjun (white shirt, navy jeans) and Meera (red saree) dancing gracefully, other villagers in traditional attire surrounding them, lanterns glowing softly, cinematic slow motion."
+    },
+    {
+      "id": "sc-1796353474893-4",
+      "title": "Conflict Escalation",
+      "location": "Mountain cliff edge at dusk",
+      "stage": "Pre-Production",
+      "duration": 65,
+      "camera": "Low angle wide shot, rapid cuts, handheld shaky cam during chase",
+      "dialogue": "Vikram: 'You think you can hide the truth, Arjun?'\nArjun: 'I will not let you ruin our people.'",
+      "imagePrompt": "Dramatic cliff edge at twilight, storm clouds gathering, Arjun (white shirt, navy jeans) stands on the edge, wind blowing his hair, Vikram (black leather jacket, black t‑shirt, black jeans, black boots) emerges from shadows, his face grim, tension high, rugged terrain and distant sea visible."
+    },
+    {
+      "id": "sc-1796353474893-5",
+      "title": "Climax",
+      "location": "Abandoned warehouse interior",
+      "stage": "Pre-Production",
+      "duration": 65,
+      "camera": "Close‑up on faces, then wide shot showing all three, slow motion",
+      "dialogue": "Meera: 'You are not the villain, you were forced.'\nVikram: 'I did it for love.'\nArjun: 'Then we must break this cycle.'",
+      "imagePrompt": "Inside the abandoned warehouse, dramatic lighting with dust swirling, Arjun (white shirt) and Vikram (black leather) in a tense standoff, Meera (red saree) steps between them, tears glistening, broken crates and shattered windows in background."
+    },
+    {
+      "id": "sc-1796353474893-6",
+      "title": "Resolution",
+      "location": "Village street at sunrise",
+      "stage": "Pre-Production",
+      "duration": 65,
+      "camera": "Slow pan from horizon to couple, gentle dolly",
+      "dialogue": "Arjun: 'We will build a new future.'\nMeera: 'Together.'",
+      "imagePrompt": "Sunrise over the village street, golden light bathing the scene, Arjun (white shirt, navy jeans) and Meera (red saree) stand hand in hand, villagers gathering around, hopeful expressions, soft pastel sky, traditional houses in background."
+    },
+    {
+      "id": "sc-1796353474893-7",
+      "title": "End Credits",
+      "location": "Black background",
+      "stage": "Pre-Production",
+      "duration": 20,
+      "camera": "Static shot of scrolling text",
+      "dialogue": "",
+      "imagePrompt": "Black background with white Malayalam text scrolling, soft ambient music, no characters, title 'മോർ കേരജാ ഹോ' appears at top."
+    }
+  ],
+  "songs": [
+    {
+      "id": "m-1796353474892-0",
+      "title": "Mor Kareja Ho (Original)",
+      "mood": "Emotional, yearning",
+      "scene": "Montage sequence (Scene4)",
+      "lyrics": "Mor kareja ho, dil dhadakta,\nRaat ki chhaon mein jeevan sada.\nTere bina soyein, sapnon ki rani,\nSaanson ki dhadkan, teri yaadon ki maani."
+    }
+  ],
+  "youtube": {
+    "title": "Mor Kareja Ho – Official Short Film | Bhojpuri Inspired Drama",
+    "tags": "Malayalam short film, Bhojpuri music, drama, thriller, Pawan Singh, Mor Kareja Ho, original story, cinematic, Malayalam cinema, emotional, thriller, short film, new bhojpuri song",
+    "thumbnailConcept": "Split‑screen: left side Arjun in white shirt looking intense, right side Meera in red saree with hopeful eyes, background of stormy cliff and glowing lanterns, bold Malayalam title at top."
+  }
+}
