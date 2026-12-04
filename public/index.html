@@ -724,44 +724,6 @@
       showToast(state.lang === 'ml' ? 'പ്രൊഡക്ഷൻ സ്ക്രിപ്റ്റ് ഡൗൺലോഡ് ചെയ്തു!' : 'Production Script Exported!');
     });
 
-    document.getElementById('run-a2z-btn').addEventListener('click', async () => {
-      const box = document.getElementById('a2z-results');
-      box.classList.remove('hidden');
-      box.innerHTML = '<p class="text-xs text-amber-300">Checking A-to-Z accuracy...</p>';
-      try {
-        const res = await fetch('/api/validate-a2z', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            projectTitle: state.projectTitle,
-            projectLogline: state.projectLogline,
-            crew: state.crew,
-            songs: state.songs,
-            scenes: state.scenes,
-            ytTitle: state.ytTitle,
-            ytTags: state.ytTags,
-            ytThumb: state.ytThumb
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Validation failed');
-        const badgeColor = data.readyToRender ? 'text-emerald-300' : 'text-amber-300';
-        box.innerHTML = `
-          <div class="text-xs font-bold ${badgeColor} mb-2">
-            Score: ${data.scorePercent}% (${data.passedCount}/${data.totalChecks}) — ${data.readyToRender ? (state.lang === 'ml' ? 'വീഡിയോ നിർമ്മിക്കാൻ 100% തയ്യാർ!' : '100% Ready for Video Render!') : (state.lang === 'ml' ? 'ചില കാര്യങ്ങൾ കൂടി പൂർത്തിയാക്കാനുണ്ട്' : 'Needs minor fixes')}
-          </div>
-          ${data.checks.map((c) => `
-            <div class="flex items-center gap-2 text-xs bg-slate-950 border ${c.ok ? 'border-emerald-500/30 text-emerald-200' : 'border-rose-500/30 text-rose-300'} rounded-lg px-3 py-2">
-              <span>${c.ok ? '✅' : '⚠️'}</span>
-              <span>${state.lang === 'ml' ? c.labelMl : c.labelEn}</span>
-            </div>
-          `).join('')}
-        `;
-      } catch (err) {
-        box.innerHTML = `<p class="text-xs text-rose-400">${err.message}</p>`;
-      }
-    });
-
     renderAll();
           showToast(state.lang === 'ml' ? '6 മിനിറ്റ് സിനിമാ പ്ലാൻ ലോഡ് ചെയ്തു!' : '6-Minute Blueprint Loaded!');
         });
@@ -1215,6 +1177,45 @@
     });
 
     renderAll();
+
+    document.getElementById('run-a2z-btn').addEventListener('click', async () => {
+      const box = document.getElementById('a2z-results');
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs text-amber-300">Checking A-to-Z accuracy...</p>';
+      try {
+        const res = await fetch('/api/validate-a2z', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectTitle: state.projectTitle,
+            projectLogline: state.projectLogline,
+            crew: state.crew,
+            songs: state.songs,
+            scenes: state.scenes,
+            ytTitle: state.ytTitle,
+            ytTags: state.ytTags,
+            ytThumb: state.ytThumb
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Validation failed');
+        const badgeColor = data.readyToRender ? 'text-emerald-300' : 'text-amber-300';
+        box.innerHTML = `
+          <div class="text-xs font-bold ${badgeColor} mb-2">
+            Score: ${data.scorePercent}% (${data.passedCount}/${data.totalChecks}) — ${data.readyToRender ? (state.lang === 'ml' ? 'വീഡിയോ നിർമ്മിക്കാൻ 100% തയ്യാർ!' : '100% Ready for Video Render!') : (state.lang === 'ml' ? 'ചില കാര്യങ്ങൾ കൂടി പൂർത്തിയാക്കാനുണ്ട്' : 'Needs minor fixes')}
+          </div>
+          ${data.checks.map((c) => `
+            <div class="flex items-center gap-2 text-xs bg-slate-950 border ${c.ok ? 'border-emerald-500/30 text-emerald-200' : 'border-rose-500/30 text-rose-300'} rounded-lg px-3 py-2">
+              <span>${c.ok ? '✅' : '⚠️'}</span>
+              <span>${state.lang === 'ml' ? c.labelMl : c.labelEn}</span>
+            </div>
+          `).join('')}
+        `;
+      } catch (err) {
+        box.innerHTML = `<p class="text-xs text-rose-400">${err.message}</p>`;
+      }
+    });
+
   </script>
 </body>
 </html>
