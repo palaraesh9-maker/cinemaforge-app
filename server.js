@@ -256,6 +256,94 @@ app.post('/api/projects', (req, res) => {
   res.status(201).json(project);
 });
 
+
+// Step 4: Trigger GitHub Actions FFmpeg Movie Render
+app.post('/api/render-movie', async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  if (!ghToken) {
+    return res.status(400).json({ error: 'GITHUB_TOKEN is not set in Render Environment.' });
+  }
+  try {
+    const jobContent = Buffer.from(JSON.stringify(req.body || {}, null, 2)).toString('base64');
+    const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/render_job.json`;
+    const headers = {
+      'Authorization': `Bearer ${ghToken}`,
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': 'CinemaForge-App'
+    };
+
+    let sha = undefined;
+    const existing = await fetch(fileUrl, { headers });
+    if (existing.ok) {
+      const exJson = await existing.json();
+      sha = exJson.sha;
+    }
+
+    const putRes = await fetch(fileUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: 'Update render_job.json for movie render',
+        content: jobContent,
+        sha
+      })
+    });
+    if (!putRes.ok) {
+      const errData = await putRes.json();
+      return res.status(502).json({ error: errData.message || 'Failed to save render_job.json to GitHub' });
+    }
+
+    const dispatchUrl = `https://api.github.com/repos/${ghRepo}/actions/workflows/render_movie.yml/dispatches`;
+    const dispRes = await fetch(dispatchUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ref: 'main', inputs: { job_id: String(Date.now()) } })
+    });
+    if (!dispRes.ok) {
+      const errData = await dispRes.json();
+      return res.status(502).json({ error: errData.message || 'Failed to trigger GitHub Actions workflow' });
+    }
+
+    res.json({
+      status: 'triggered',
+      actionsUrl: `https://github.com/${ghRepo}/actions`,
+      releasesUrl: `https://github.com/${ghRepo}/releases`
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/render-status', async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  if (!ghToken) return res.json({ status: 'no_token' });
+  try {
+    const headers = {
+      'Authorization': `Bearer ${ghToken}`,
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': 'CinemaForge-App'
+    };
+    const runsRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/render_movie.yml/runs?per_page=1`, { headers });
+    const runsData = await runsRes.json();
+    const latestRun = runsData.workflow_runs?.[0];
+
+    const relRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/latest`, { headers });
+    const relData = relRes.ok ? await relRes.json() : null;
+
+    res.json({
+      runStatus: latestRun?.status || 'idle',
+      conclusion: latestRun?.conclusion || null,
+      runUrl: latestRun?.html_url || `https://github.com/${ghRepo}/actions`,
+      releaseUrl: relData?.html_url || `https://github.com/${ghRepo}/releases`,
+      assets: (relData?.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url }))
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`CinemaForge server running on port ${PORT}`);
 });
