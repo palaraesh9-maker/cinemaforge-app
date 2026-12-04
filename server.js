@@ -42,10 +42,22 @@ async function getTopTodayTrends(region = 'IN') {
     .sort((a, b) => b.views - a.views);
 }
 
+function extractJson(text) {
+  const cleaned = String(text || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start !== -1 && end !== -1) {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  }
+  return JSON.parse(cleaned);
+}
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     hasYoutubeKey: Boolean(process.env.YOUTUBE_API_KEY),
+    hasOpenRouterKey: Boolean(process.env.OPENROUTER_API_KEY),
+    hasGroqKey: Boolean(process.env.GROQ_API_KEY),
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY)
   });
 });
@@ -64,9 +76,11 @@ app.get('/api/trends/today', async (req, res) => {
 
 // Auto-pick the highest-potential monetizable trend & generate a 5-7 min movie
 app.post('/api/generate-movie', async (req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(400).json({ error: 'GEMINI_API_KEY is not set in Render Environment.' });
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!openRouterKey && !groqKey && !geminiKey) {
+    return res.status(400).json({ error: 'Set OPENROUTER_API_KEY in Render Environment.' });
   }
 
   let { topic, language = 'ml' } = req.body || {};
@@ -95,7 +109,7 @@ Include:
 - Scene 1: Opening Title Card (15s)
 - Scenes 2 to 7: Story scenes including a 15s opening hook, a montage song scene, and climax
 - Final Scene: End Credits (20s)
-Return ONLY valid JSON matching this schema:
+Return ONLY valid JSON matching this schema (no extra text):
 {
   "selectedTrend": "string",
   "projectTitle": "string",
@@ -111,22 +125,62 @@ Return ONLY valid JSON matching this schema:
 }`;
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: systemPrompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(502).json({ error: data.error?.message || 'Gemini API error' });
+    let rawText = '';
+    if (openRouterKey) {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openRouterKey}`,
+          'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
+          'X-Title': 'CinemaForge Studio'
+        },
+        body: JSON.stringify({
+          model: 'openrouter/free',
+          messages: [{ role: 'user', content: systemPrompt }]
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(502).json({ error: data.error?.message || 'OpenRouter API error' });
+      }
+      rawText = data.choices?.[0]?.message?.content;
+    } else if (groqKey) {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${groqKey}`
+        },
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-120b',
+          messages: [{ role: 'user', content: systemPrompt }],
+          response_format: { type: 'json_object' }
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(502).json({ error: data.error?.message || 'Groq API error' });
+      }
+      rawText = data.choices?.[0]?.message?.content;
+    } else {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: systemPrompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(502).json({ error: data.error?.message || 'Gemini API error' });
+      }
+      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
     }
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    const movie = JSON.parse(rawText);
 
+    const movie = extractJson(rawText);
     const db = readDB();
     const saved = { id: 'mov-' + Date.now(), createdAt: new Date().toISOString(), ...movie };
     db.projects.unshift(saved);
