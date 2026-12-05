@@ -58,20 +58,42 @@ function extractJson(text) {
   return JSON.parse(cleaned);
 }
 
+let cachedFreeModels = [];
+let cachedFreeAt = 0;
+
+async function getLiveOpenRouterFreeModels() {
+  if (cachedFreeModels.length > 0 && Date.now() - cachedFreeAt < 600000) {
+    return cachedFreeModels;
+  }
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    const list = (j.data || [])
+      .filter((m) => String(m.pricing?.prompt) === '0' && String(m.pricing?.completion) === '0' && !/r1|think|reasoning/i.test(m.id))
+      .map((m) => m.id);
+    const preferred = list.filter((id) => /gemma|llama|qwen|mistral|gpt-oss/i.test(id));
+    cachedFreeModels = [...new Set(['openrouter/free', ...preferred, ...list])].slice(0, 6);
+    cachedFreeAt = Date.now();
+    return cachedFreeModels;
+  } catch (e) {
+    return ['openrouter/free'];
+  }
+}
+
 async function callAI(prompt, language) {
   const geminiKey = process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
-  let lastErr = 'No AI API key configured.';
+  const errors = [];
 
-  // 1. Fastest Free Tier: Gemini API (gemini-3.5-flash-lite)
+  // 1. Gemini API
   if (geminiKey) {
     for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
         const response = await fetch(url, {
           method: 'POST',
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(20000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
@@ -81,16 +103,17 @@ async function callAI(prompt, language) {
         const data = await response.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
         if (response.ok && text) return extractJson(text);
-        lastErr = `Gemini(${gMod}): ${data.error?.message || response.status}`;
+        errors.push(`Gemini(${gMod}): ${data.error?.message || response.status}`);
+        if (/location is not supported/i.test(data.error?.message || '')) break;
       } catch (err) {
-        lastErr = `Gemini(${gMod}): ${err.message}`;
+        errors.push(`Gemini(${gMod}): ${err.message}`);
       }
     }
   }
 
-  // 2. Fallback: Groq
+  // 2. Groq API (if set)
   if (groqKey) {
-    for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']) {
+    for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
@@ -105,23 +128,22 @@ async function callAI(prompt, language) {
         });
         const data = await response.json();
         const content = data.choices?.[0]?.message?.content;
-        if (response.ok && content && content.trim()) {
-          return extractJson(content);
-        }
-        lastErr = `Groq(${gModel}): ${data.error?.message || response.status}`;
+        if (response.ok && content && content.trim()) return extractJson(content);
+        errors.push(`Groq(${gModel}): ${data.error?.message || response.status}`);
       } catch (err) {
-        lastErr = `Groq(${gModel}): ${err.message}`;
+        errors.push(`Groq(${gModel}): ${err.message}`);
       }
     }
   }
 
-  // 3. Fallback: OpenRouter
+  // 3. OpenRouter API with live free-model discovery
   if (openRouterKey) {
-    for (const modelId of ['openrouter/free', 'google/gemma-4-26b-a4b-it:free', 'google/gemma-3-27b-it:free']) {
+    const modelsToTry = await getLiveOpenRouterFreeModels();
+    for (const modelId of modelsToTry) {
       try {
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(45000),
+          signal: AbortSignal.timeout(35000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -139,14 +161,14 @@ async function callAI(prompt, language) {
         if (response.ok && content && content.trim()) {
           return extractJson(content);
         }
-        lastErr = `${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`;
+        errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
       } catch (fetchErr) {
-        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (45s)' : fetchErr.message}`;
+        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out' : fetchErr.message}`);
       }
     }
   }
 
-  throw new Error(lastErr);
+  throw new Error(errors.join(' | ') || 'No AI API key configured.');
 }
 
 function formatSceneFlow(sc, idx) {
