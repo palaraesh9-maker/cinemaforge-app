@@ -93,9 +93,15 @@
             ⚡ Auto-Create Movie from Today's #1 Trend
           </button>
         </div>
-        <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🔒 Character & Location Continuity Bible</h3>
-          <div id="continuity-bible-content" class="text-xs text-slate-300 space-y-1"></div>
+        <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🔒 3-View Character, Voice, Location & Prop Continuity Bible</h3>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="copy-agent-brief-btn" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">📋 Copy Flow Agent Master Brief</button>
+              <button type="button" id="copy-grid-prompt-btn" class="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">🧩 Copy 3x3 Storyboard Grid Prompt</button>
+            </div>
+          </div>
+          <div id="continuity-bible-content" class="text-xs text-slate-300 space-y-2"></div>
         </div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -105,7 +111,16 @@
       </div>
 
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <h3 id="ui-story-heading" class="text-base font-semibold text-white">Story & Screenplay Details</h3>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="ui-story-heading" class="text-base font-semibold text-white">Story & Screenplay Details</h3>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="copy-all-prompts-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📑 Copy All Prompts</button>
+            <button type="button" id="export-json-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold cursor-pointer">💾 Export Backup</button>
+            <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold cursor-pointer">
+              📂 Import Backup <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="project-title" id="ui-lbl-proj-title" class="block text-xs font-medium text-slate-400 mb-1">Movie Title</label>
@@ -184,6 +199,40 @@
         </div>
         <div id="a2z-results" class="hidden space-y-2 pt-2"></div>
       </div>
+      <!-- Flow Credit & Workflow Estimator -->
+      <div id="credit-estimator-box" class="bg-slate-900 border border-sky-500/30 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300">⚡ Google Flow Credit & Image-First Estimator</h3>
+          <p id="credit-estimator-text" class="text-xs text-slate-300 mt-1">Verify all 0-credit Reference Images first before spending video credits.</p>
+        </div>
+        <div id="credit-estimator-badges" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+
+      <!-- Guided Flow Studio Queue (1-by-1 Mobile Companion + Auto-Rename Upload) -->
+      <div id="flow-queue-box" class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 mb-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-amber-300">🎬 Guided Flow Studio Queue (1-by-1 Runner)</h2>
+            <p class="text-xs text-slate-400">Copy prompt, open Google Flow / Whisk / AI Studio, and upload clip directly—no file renaming needed!</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="sync-github-clips-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold cursor-pointer">🔄 Sync GitHub Clips</button>
+            <a href="https://labs.google/fx/tools/whisk" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold">🎨 Whisk ↗</a>
+            <a href="https://aistudio.google.com/" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold">🎙️ AI Studio ↗</a>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <button type="button" id="queue-prev-btn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white cursor-pointer">◀ Prev</button>
+          <select id="queue-scene-select" class="flex-1 min-w-[180px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"></select>
+          <button type="button" id="queue-next-btn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-white cursor-pointer">Next ▶</button>
+          <select id="queue-gmail-slot" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs text-emerald-300">
+            <option value="1">Gmail #1 (50 cr/day)</option>
+            <option value="2">Gmail #2 (50 cr/day)</option>
+            <option value="3">Gmail #3 (50 cr/day)</option>
+          </select>
+        </div>
+        <div id="queue-active-card" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3"></div>
+      </div>
       <!-- Summary Stats -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" aria-label="Production Summary">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -245,7 +294,10 @@
 
       <!-- Filter Bar & Scene List -->
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 id="ui-board-heading" class="text-base font-semibold text-white">Production Board</h2>
+        <div class="flex items-center gap-2">
+          <h2 id="ui-board-heading" class="text-base font-semibold text-white">Production Board</h2>
+          <button type="button" id="extend-scenes-btn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">+10 Scenes</button>
+        </div>
         <div id="filter-buttons" class="flex flex-wrap gap-2">
           <button type="button" data-filter="All" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-slate-950 cursor-pointer">All</button>
           <button type="button" data-filter="Pre-Production" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Pre-Production</button>
@@ -260,12 +312,46 @@
 
     <!-- TAB 4: POST-PRODUCTION -->
     <section id="tab-postprod" class="tab-panel mt-6 space-y-6 hidden">
+      <!-- Upload Google Flow Clips & Song MP3 -->
+      <div class="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-semibold text-sky-300">📤 Upload Google Flow Clips (.mp4) & Song (.mp3)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Name clips as 01_clip.mp4, 02_clip.mp4... We auto-clean start/end hums and sync song.mp3 onto song scenes.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="upload-clips-input" class="block text-xs text-slate-400 mb-1">Google Flow Clips (.mp4)</label>
+            <input id="upload-clips-input" type="file" accept="video/mp4" multiple class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
+          </div>
+          <div>
+            <label for="upload-song-input" class="block text-xs text-slate-400 mb-1">Movie Song Audio (.mp3)</label>
+            <input id="upload-song-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="upload-assets-btn" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
+            ⬆ Upload Clips & MP3 to Studio
+          </button>
+          <span id="upload-assets-status" class="text-xs text-slate-300"></span>
+        </div>
+      </div>
+
       <!-- Step 4: Auto Video & Thumbnail Render Worker -->
       <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-amber-300">🎞️ Auto Video & Thumbnail Renderer (GitHub + FFmpeg)</h2>
             <p class="text-xs text-slate-400">Generates 2.39:1 clips, Malayalam/English voice, Full_Movie_Final.mp4 & Thumbnail.png for free.</p>
+          </div>
+          <div class="w-full flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="opt-trim-flash" type="checkbox" class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
+              <span>✂️ Trim first 1.2s (removes Flow ref-sheet flash)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="opt-burn-captions" type="checkbox" class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
+              <span>💬 Burn Malayalam/English Subtitles (.srt) into 4K Video</span>
+            </label>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="render-movie-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
@@ -306,6 +392,26 @@
           <label for="yt-thumb" id="ui-lbl-yt-thumb" class="block text-xs font-medium text-slate-400 mb-1">Thumbnail Concept</label>
           <input id="yt-thumb" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
         </div>
+      </div>
+
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-semibold text-emerald-300">🚀 YouTube Direct Upload & Schedule</h3>
+            <p class="text-xs text-slate-400">Preview your 4K movie, pick a publish time, and upload directly with Thumbnail & Metadata.</p>
+          </div>
+          <button type="button" id="yt-connect-btn" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold cursor-pointer">🔗 Connect YouTube</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="yt-schedule-time" class="block text-xs text-slate-400 mb-1">Schedule Publish Date & Time</label>
+            <input id="yt-schedule-time" type="datetime-local" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+          </div>
+          <div class="flex items-end">
+            <button type="button" id="yt-upload-btn" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">📤 Upload & Schedule to YouTube</button>
+          </div>
+        </div>
+        <div id="yt-upload-status" class="text-xs text-slate-300"></div>
       </div>
 
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -723,7 +829,7 @@
         ...state.songs.map((m) => `- ${m.title} [${m.mood}] (${m.scene || 'Full Film'})\n  ${m.lyrics || ''}`),
         '',
         '--- SCENES & AI VIDEO PROMPTS ---',
-        ...state.scenes.map((sc, i) => `${i + 1}. ${sc.title} (${sc.duration || 45}s) | ${sc.location} | ${sc.stage}\n   Camera: ${sc.camera}\n   Dialogue/Cue: ${sc.dialogue}\n   AI Prompt: Cinematic 4K 2.39:1 theater film shot: ${sc.title} at ${sc.location}. ${sc.camera}.`),
+        ...state.scenes.map((sc, i) => `${i + 1}. ${sc.title} (${sc.duration || 45}s) | ${sc.location} | ${sc.stage}\n   Camera: ${sc.camera}\n   Dialogue/Cue: ${sc.dialogue}\n   ${sc.flowFormatted || ('AI Prompt: ' + (sc.imagePrompt || sc.title))}`),
         '',
         '--- YOUTUBE SEO ---',
         'Title: ' + state.ytTitle,
@@ -840,6 +946,19 @@
         return;
       }
 
+      const totalClips = state.scenes.length;
+      const silentOrTitle = state.scenes.filter((s, i) => i === 0 || i === totalClips - 1 || /none\s*\(/i.test(s.dialogue || '')).length;
+      const estText = document.getElementById('credit-estimator-text');
+      const estBadges = document.getElementById('credit-estimator-badges');
+      if (estText && estBadges) {
+        estText.textContent = state.lang === 'ml'
+          ? `0-ക്രെഡിറ്റ് റഫറൻസ് ഇമേജുകൾ ആദ്യം ഉറപ്പാക്കുക! (${silentOrTitle} സീനുകൾ ഫ്രീ TTS/സൈലന്റ് വഴി ലാഭിക്കാം)`
+          : `Verify 0-credit Reference Images first! (${silentOrTitle} title/silent scenes can use free TTS/FFmpeg)`;
+        estBadges.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-amber-300 font-semibold">Veo 3.1 Lite: ~${totalClips * 10} credits</span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-emerald-300 font-semibold">50/day free ≈ ${Math.max(1, Math.ceil((totalClips * 10) / 50))} days (1 Gmail)</span>
+        `;
+      }
       listEl.innerHTML = '';
       visible.forEach((scene) => {
         const card = document.createElement('div');
@@ -858,6 +977,7 @@
           <span class="text-slate-400">📍 ${scene.location}</span>
           <span class="text-slate-400">⏱ ${scene.duration || 45}s</span>
           <span class="text-slate-400">🎥 ${scene.camera || '2.39:1 Cinema'}</span>
+          ${scene.continuityMode ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">🔗 ${scene.continuityMode}</span>` : ''}
           <span class="font-medium px-2.5 py-0.5 rounded-full border ${getStageBadgeClass(scene.stage)}">${scene.stage}</span>
         `;
 
@@ -877,9 +997,17 @@
         copyBtn.className = 'rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer';
         copyBtn.textContent = t.copyPrompt;
         copyBtn.addEventListener('click', () => {
-          const prompt = `Cinematic 4K 2.39:1 theater film shot: ${scene.title} at ${scene.location}. Camera & lighting: ${scene.camera || 'Anamorphic wide, dramatic cinema lighting'}. Mood/Audio cue: ${scene.dialogue || 'Dramatic atmosphere'}. Ultra-realistic film grain, 24fps.`;
+          const prompt = scene.flowFormatted || [
+            `Scene: ${scene.title} (${scene.location})`,
+            scene.characterSheets ? `Character Sheets: ${scene.characterSheets}` : '',
+            `IMAGE PROMPT: ${scene.imagePrompt || `16:9 realistic cinematic shot of ${scene.title} at ${scene.location}, ${scene.camera || ''}, without watermarks.`}`,
+            `VIDEO PROMPT: ${scene.videoPrompt || 'Steady straight 16:9 camera framing with zero rotation, zero orbit, and zero circular motion; controlled posture, natural 8-second motion.'}`,
+            scene.vfx ? `VFX: ${scene.vfx}` : '',
+            scene.dialogue ? `DIALOGUE / NARRATION:\n${scene.dialogue}` : '',
+            scene.sfx ? `SFX: ${scene.sfx}` : ''
+          ].filter(Boolean).join('\n\n');
           copyText(prompt);
-          showToast(state.lang === 'ml' ? 'AI വീഡിയോ പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!' : 'AI Video Prompt Copied!');
+          showToast(state.lang === 'ml' ? 'Google Flow പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!' : 'Google Flow Prompt Copied!');
         });
 
         const select = document.createElement('select');
@@ -1165,18 +1293,14 @@
           state.scenes = movie.scenes.map((sc, i) => ({ id: 'sc-' + Date.now() + '-' + i, ...sc }));
         }
         if (movie.continuityBible?.characters) {
+          state.continuityBible = movie.continuityBible;
           state.crew = movie.continuityBible.characters.map((c, i) => ({
             id: 'c-' + Date.now() + '-' + i,
             name: c.name,
             role: c.role,
-            wardrobe: `${c.appearance} | ${c.outfit}`
+            wardrobe: `${c.appearance} | ${c.outfit}${c.voiceProfile ? ' | Voice: ' + c.voiceProfile : ''}`
           }));
-          const bibleBox = document.getElementById('continuity-bible-box');
-          const bibleContent = document.getElementById('continuity-bible-content');
-          bibleBox.classList.remove('hidden');
-          bibleContent.innerHTML = movie.continuityBible.characters
-            .map((c) => `<p>• <b>${c.name}</b> (${c.role}): ${c.appearance} — <i>${c.outfit}</i></p>`)
-            .join('');
+          renderContinuityBible(movie.continuityBible);
         }
         if (movie.youtube) {
           state.ytTitle = movie.youtube.title || state.ytTitle;
@@ -1241,10 +1365,25 @@
       try {
         const res = await fetch('/api/render-status');
         const data = await res.json();
-        const links = (data.assets || []).map((a) => `<a href="${a.url}" target="_blank" class="inline-block px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font-bold mr-2 mt-1">⬇ ${a.name}</a>`).join('');
+        const assets = data.assets || [];
+        const mp4Asset = assets.find((a) => a.name.endsWith('.mp4'));
+        const thumbAsset = assets.find((a) => a.name.toLowerCase().includes('thumbnail'));
+        const links = assets.map((a) => `<a href="${a.url}" target="_blank" class="inline-block px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font-bold mr-2 mt-1">⬇ ${a.name}</a>`).join('');
+        const playerHtml = mp4Asset ? `
+          <div class="mt-3 space-y-2">
+            <p class="text-xs font-semibold text-amber-300">🎬 In-App Movie Preview (No Download Needed):</p>
+            <video controls playsinline class="w-full rounded-xl border border-slate-700 bg-black" src="${mp4Asset.url}"></video>
+          </div>` : '';
+        const thumbHtml = thumbAsset ? `
+          <div class="mt-3 space-y-1">
+            <p class="text-xs font-semibold text-amber-300">🖼️ Thumbnail Preview:</p>
+            <img src="${thumbAsset.url}" alt="Thumbnail Preview" class="w-full max-w-sm rounded-xl border border-slate-700" />
+          </div>` : '';
         box.innerHTML = `
           <p>Worker Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}</p>
           <p><a href="${data.runUrl}" target="_blank" class="text-sky-400 underline">View GitHub Actions Progress</a> | <a href="${data.releaseUrl}" target="_blank" class="text-sky-400 underline">All Movie Downloads</a></p>
+          ${playerHtml}
+          ${thumbHtml}
           ${links ? `<div class="pt-2">${links}</div>` : ''}
         `;
       } catch (err) {
@@ -1264,6 +1403,9 @@
             language: state.lang,
             projectTitle: state.projectTitle,
             projectGenre: state.projectGenre,
+            continuityBible: state.continuityBible || {},
+            trimFlash: Boolean(document.getElementById('opt-trim-flash')?.checked),
+            burnCaptions: Boolean(document.getElementById('opt-burn-captions')?.checked),
             scenes: state.scenes,
             songs: state.songs,
             youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
@@ -1278,6 +1420,278 @@
     });
 
     document.getElementById('check-render-btn').addEventListener('click', refreshRenderStatus);
+
+    document.getElementById('extend-scenes-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('extend-scenes-btn');
+      btn.disabled = true;
+      btn.textContent = '...';
+      try {
+        const res = await fetch('/api/extend-movie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectTitle: state.projectTitle,
+            projectLogline: state.projectLogline,
+            crew: state.crew,
+            scenes: state.scenes,
+            language: state.lang
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to add scenes');
+        (data.addedScenes || []).forEach((sc, i) => {
+          state.scenes.push({ id: 'sc-ext-' + Date.now() + '-' + i, ...sc });
+        });
+        saveState();
+        renderAll();
+        showToast(state.lang === 'ml' ? '10 പുതിയ സീനുകൾ കൂടി ചേർത്തു!' : 'Added 10 more scenes!');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+10 Scenes';
+      }
+    });
+
+    document.getElementById('yt-connect-btn').addEventListener('click', async () => {
+      const st = document.getElementById('yt-upload-status');
+      try {
+        const res = await fetch('/api/youtube/auth-url');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        window.open(data.url, '_blank');
+      } catch (err) {
+        st.innerHTML = `<span class="text-amber-300">${err.message}</span>`;
+      }
+    });
+
+    document.getElementById('yt-upload-btn').addEventListener('click', async () => {
+      const st = document.getElementById('yt-upload-status');
+      st.innerHTML = '<span class="text-amber-300">Checking rendered 4K video & uploading to YouTube...</span>';
+      try {
+        const statusRes = await fetch('/api/render-status');
+        const statusData = await statusRes.json();
+        const mp4 = (statusData.assets || []).find((a) => a.name.endsWith('.mp4'));
+        if (!mp4) throw new Error('Render the 4K movie in Tab 4 first!');
+        const res = await fetch('/api/youtube/schedule-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: state.ytTitle,
+            description: state.projectLogline,
+            tags: state.ytTags,
+            publishAt: document.getElementById('yt-schedule-time').value,
+            videoUrl: mp4.url
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded & Scheduled! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`;
+      } catch (err) {
+        st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
+      }
+    });
+
+    document.getElementById('upload-assets-btn').addEventListener('click', async () => {
+      const clipsInput = document.getElementById('upload-clips-input');
+      const songInput = document.getElementById('upload-song-input');
+      const st = document.getElementById('upload-assets-status');
+      if (clipsInput.files.length === 0 && songInput.files.length === 0) {
+        st.innerHTML = '<span class="text-amber-300">Select .mp4 clips or song.mp3 first!</span>';
+        return;
+      }
+      const fd = new FormData();
+      for (const f of clipsInput.files) fd.append('clips', f);
+      if (songInput.files[0]) fd.append('song', songInput.files[0]);
+      st.innerHTML = '<span class="text-amber-300">Uploading to GitHub studio...</span>';
+      try {
+        const res = await fetch('/api/upload-assets', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        st.innerHTML = `<span class="text-emerald-400 font-semibold">✅ Uploaded ${data.count} file(s)! Now tap Render Full Movie.</span>`;
+      } catch (err) {
+        st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
+      }
+    });
+
+
+    function renderContinuityBible(bible) {
+      if (!bible) return;
+      const bibleBox = document.getElementById('continuity-bible-box');
+      const bibleContent = document.getElementById('continuity-bible-content');
+      if (!bibleBox || !bibleContent) return;
+      bibleBox.classList.remove('hidden');
+      const charsHtml = (bible.characters || []).map((c) => `
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+          <p>• <b class="text-white">${c.name}</b> [${c.sheetName || c.role}]: ${c.appearance} — <i>${c.outfit}</i></p>
+          ${c.voiceProfile ? `<p class="text-emerald-300">🎙️ Voice Profile: ${c.voiceProfile}</p>` : ''}
+          ${c.sheetPrompt ? `<p class="text-amber-300">🖼️ 3-View Sheet Prompt: ${c.sheetPrompt}</p>` : ''}
+          ${c.wardrobeSwapPrompt ? `<p class="text-sky-300">👕 Wardrobe Swap: ${c.wardrobeSwapPrompt}</p>` : ''}
+        </div>
+      `).join('');
+      const locsHtml = (bible.locations || []).map((l) => `<p class="text-slate-300">📍 <b>${l.name}</b>: ${l.refPrompt || l.visualStyle || ''}</p>`).join('');
+      const propsHtml = (bible.props || []).map((p) => `<p class="text-slate-300">🎒 <b>${p.name}</b>: ${p.refPrompt || ''}</p>`).join('');
+      bibleContent.innerHTML = charsHtml + (locsHtml ? `<div class="pt-1">${locsHtml}</div>` : '') + (propsHtml ? `<div class="pt-1">${propsHtml}</div>` : '');
+    }
+
+    if (state.continuityBible) renderContinuityBible(state.continuityBible);
+
+    document.getElementById('copy-agent-brief-btn')?.addEventListener('click', () => {
+      const chars = (state.continuityBible?.characters || state.crew || []).map((c) => `- ${c.name} (${c.role}): ${c.appearance || c.wardrobe || ''} | Voice: ${c.voiceProfile || 'Consistent regional tone'}`).join('\n');
+      const brief = `GOOGLE FLOW AGENT MASTER BRIEF\nTitle: ${state.projectTitle}\nLogline: ${state.projectLogline}\n\nCHARACTER LOCKS (Tag with @CharacterName in every prompt):\n${chars}\n\nSTRICT RULES:\n- 16:9 Landscape, photorealistic, zero watermarks, zero subtitles.\n- Steady framing, zero rotation/orbit/spinning.\n- Enclose all spoken lines in "..." with explicit speaker order & emotion.\n- Keep dialogue under 16 words per 8s clip; zero filler humming at start/end.`;
+      copyText(brief);
+      showToast(state.lang === 'ml' ? 'Flow Agent മാസ്റ്റർ ബ്രീഫ് കോപ്പി ചെയ്തു!' : 'Flow Agent Master Brief Copied!');
+    });
+
+    document.getElementById('copy-grid-prompt-btn')?.addEventListener('click', () => {
+      const charDesc = (state.continuityBible?.characters || []).slice(0, 2).map((c) => `${c.name}: ${c.appearance || c.wardrobe || ''}`).join('; ');
+      const gridPrompt = `Using the attached Character Reference Sheet and Location Reference, generate a 3x3 (9-panel) 16:9 cinematic storyboard contact sheet for "${state.projectTitle}" (${charDesc}). Number panels 1 to 9 cleanly. Keep exact face, hair, outfit, lighting, and color palette consistent across all 9 camera angles (Wide, Medium, Close-up, Over-the-Shoulder, Reaction). No text overlays, no watermarks.\n\n[SINGLE PANEL EXTRACTION PROMPT]: Extract Panel #[NUMBER] from the attached 3x3 storyboard grid into a standalone full-resolution 16:9 cinematic frame, matching the attached Character Reference Sheet face and outfit 100%, photorealistic 8k, no borders.`;
+      copyText(gridPrompt);
+      showToast(state.lang === 'ml' ? '3x3 സ്റ്റോറിബോർഡ് ഗ്രിഡ് പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!' : '3x3 Storyboard Grid Prompt Copied!');
+    });
+
+
+    let queueIndex = 0;
+    state.uploadedClips = state.uploadedClips || [];
+
+    function renderFlowQueue() {
+      const sel = document.getElementById('queue-scene-select');
+      const card = document.getElementById('queue-active-card');
+      if (!sel || !card) return;
+      if (!state.scenes || state.scenes.length === 0) {
+        sel.innerHTML = '<option>No scenes yet</option>';
+        card.innerHTML = '<p class="text-xs text-slate-400">Generate a movie in Tab 1 first.</p>';
+        return;
+      }
+      if (queueIndex >= state.scenes.length) queueIndex = state.scenes.length - 1;
+      if (queueIndex < 0) queueIndex = 0;
+
+      sel.innerHTML = state.scenes.map((s, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        const done = state.uploadedClips.some((fn) => fn.startsWith(num));
+        return `<option value="${i}" ${i === queueIndex ? 'selected' : ''}>${done ? '✅' : '⏳'} ${num}. ${s.title || 'Scene ' + num}</option>`;
+      }).join('');
+
+      const sc = state.scenes[queueIndex];
+      const num = String(queueIndex + 1).padStart(2, '0');
+      const isUploaded = state.uploadedClips.some((fn) => fn.startsWith(num));
+      const isSilent = queueIndex === 0 || queueIndex === state.scenes.length - 1 || /none\s*\(/i.test(sc.dialogue || '');
+      const promptText = sc.flowFormatted || [
+        `Scene ${num}: ${sc.title || ''}`,
+        sc.characterSheets ? `Character Sheets: ${sc.characterSheets}` : '',
+        `IMAGE PROMPT:\n${sc.imagePrompt || ''}`,
+        `VIDEO PROMPT:\n${sc.videoPrompt || ''}`,
+        sc.dialogue ? `DIALOGUE / NARRATION:\n${sc.dialogue}` : ''
+      ].filter(Boolean).join('\n\n');
+
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-white">Scene ${num}: ${sc.title || ''} ${isUploaded ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">✅ Uploaded</span>' : ''}</div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300">16:9 • Veo 3.1 Lite (10 cr)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-300">${sc.continuityMode || 'Ingredients (Character Lock)'}</span>
+            ${isSilent ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">💡 Free FFmpeg/TTS eligible</span>' : ''}
+          </div>
+        </div>
+        ${sc.characterSheets ? `<p class="text-xs text-slate-400">📎 Attach Refs: <span class="text-slate-200">${sc.characterSheets}</span></p>` : ''}
+        <pre class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 rounded-lg p-2.5 max-h-28 overflow-y-auto whitespace-pre-wrap">${promptText.replace(/</g, '&lt;')}</pre>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" id="queue-copy-open-btn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+            📋 Copy Prompt & Open Google Flow ↗
+          </button>
+          <label class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
+            📤 Upload Clip for Scene ${num} <input id="queue-direct-upload" type="file" accept="video/mp4" class="hidden" />
+          </label>
+          <span id="queue-upload-status" class="text-xs text-slate-300"></span>
+        </div>
+      `;
+
+      document.getElementById('queue-copy-open-btn')?.addEventListener('click', () => {
+        copyText(promptText);
+        showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു! Flow തുറക്കുന്നു...` : `Scene ${num} prompt copied! Opening Google Flow...`);
+        window.open('https://labs.google/fx/tools/flow', '_blank');
+      });
+
+      document.getElementById('queue-direct-upload')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const st = document.getElementById('queue-upload-status');
+        st.textContent = '⏳ Uploading & auto-naming...';
+        try {
+          const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
+          const fd = new FormData();
+          fd.append('clips', renamed);
+          const res = await fetch('/api/upload-assets', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Upload failed');
+          if (!state.uploadedClips.includes(`${num}_clip.mp4`)) state.uploadedClips.push(`${num}_clip.mp4`);
+          sc.stage = 'Completed';
+          saveState();
+          showToast(`✅ ${num}_clip.mp4 uploaded!`);
+          if (queueIndex < state.scenes.length - 1) queueIndex += 1;
+          renderAll();
+        } catch (err) {
+          st.textContent = '❌ ' + err.message;
+        }
+      });
+    }
+
+    document.getElementById('queue-prev-btn')?.addEventListener('click', () => { queueIndex = Math.max(0, queueIndex - 1); renderFlowQueue(); });
+    document.getElementById('queue-next-btn')?.addEventListener('click', () => { queueIndex = Math.min((state.scenes.length || 1) - 1, queueIndex + 1); renderFlowQueue(); });
+    document.getElementById('queue-scene-select')?.addEventListener('change', (e) => { queueIndex = Number(e.target.value) || 0; renderFlowQueue(); });
+
+    document.getElementById('sync-github-clips-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/uploaded-assets');
+        const data = await res.json();
+        state.uploadedClips = data.clips || [];
+        saveState();
+        renderFlowQueue();
+        showToast(state.lang === 'ml' ? `GitHub-ൽ ${state.uploadedClips.length} ക്ലിപ്പുകൾ കണ്ടെത്തി!` : `Synced ${state.uploadedClips.length} clips from GitHub!`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('copy-all-prompts-btn')?.addEventListener('click', () => {
+      const all = (state.scenes || []).map((s, i) => s.flowFormatted || `Scene ${String(i + 1).padStart(2, '0')}: ${s.title}\n${s.imagePrompt || ''}\n${s.videoPrompt || ''}`).join('\n\n==============================\n\n');
+      copyText(all);
+      showToast(state.lang === 'ml' ? 'മുഴുവൻ പ്രോംപ്റ്റുകളും കോപ്പി ചെയ്തു!' : 'All scene prompts copied!');
+    });
+
+    document.getElementById('export-json-btn')?.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(state.projectTitle || 'cinemaforge').replace(/[^a-zA-Z0-9_-]/g, '_')}_backup.json`;
+      a.click();
+    });
+
+    document.getElementById('import-json-input')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          Object.assign(state, parsed);
+          saveState();
+          renderAll();
+          if (state.continuityBible) renderContinuityBible(state.continuityBible);
+          showToast(state.lang === 'ml' ? 'പ്രോജക്റ്റ് ബാക്കപ്പ് ലോഡ് ചെയ്തു!' : 'Project backup restored!');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    const _origRenderAll = renderAll;
+    renderAll = function() {
+      _origRenderAll();
+      renderFlowQueue();
+    };
+    renderFlowQueue();
 
   </script>
 </body>
