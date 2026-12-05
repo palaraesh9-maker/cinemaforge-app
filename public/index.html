@@ -1270,7 +1270,7 @@
       const btn = document.getElementById('ai-generate-btn');
       btn.disabled = true;
       const oldText = btn.textContent;
-      btn.textContent = state.lang === 'ml' ? '⏳ ഭാഗം 1/2 (സീൻ 1–20) തയ്യാറാക്കുന്നു...' : '⏳ Generating Part 1/2 (Scenes 1–20)...';
+      btn.textContent = state.lang === 'ml' ? '⏳ 1/4: കഥ & സീൻ 1–10 തയ്യാറാക്കുന്നു...' : '⏳ 1/4: Story & Scenes 1–10...';
       try {
         const ctrl1 = new AbortController();
         const t1 = setTimeout(() => ctrl1.abort(), 90000);
@@ -1313,32 +1313,73 @@
         }
         saveState();
         renderAll();
-        btn.textContent = state.lang === 'ml' ? '⏳ ഭാഗം 2/2 (സീൻ 21–40) തയ്യാറാക്കുന്നു...' : '⏳ Generating Part 2/2 (Scenes 21–40)...';
-        try {
-          const ctrl2 = new AbortController();
-          const t2 = setTimeout(() => ctrl2.abort(), 90000);
-          const res2 = await fetch('/api/generate-movie-part2', {
-            method: 'POST',
-            signal: ctrl2.signal,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              projectTitle: movie.projectTitle,
-              projectLogline: movie.projectLogline,
-              continuityBible: movie.continuityBible || {},
-              lastScene: (movie.scenes || []).slice(-1)[0]?.title || 'Scene 20',
-              startNum: (movie.scenes || []).length + 1,
-              language: state.lang
-            })
-          });
-          clearTimeout(t2);
-          const p2 = await res2.json();
-          if (res2.ok && Array.isArray(p2.scenes)) {
-            p2.scenes.forEach((sc, i) => state.scenes.push({ id: 'sc2-' + Date.now() + '-' + i, ...sc }));
-            saveState();
-            renderAll();
+        const batches = [[11, 20, '2/4'], [21, 30, '3/4'], [31, 40, '4/4']];
+        for (const [bStart, bEnd, stepLbl] of batches) {
+          const actualStart = state.scenes.length + 1;
+          btn.textContent = state.lang === 'ml'
+            ? `⏳ ${stepLbl}: സീൻ ${actualStart}–${bEnd} തയ്യാറാക്കുന്നു...`
+            : `⏳ ${stepLbl}: Generating Scenes ${actualStart}–${bEnd}...`;
+          try {
+            const ctrlB = new AbortController();
+            const tB = setTimeout(() => ctrlB.abort(), 75000);
+            const resB = await fetch('/api/generate-movie-part2', {
+              method: 'POST',
+              signal: ctrlB.signal,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectTitle: movie.projectTitle,
+                projectLogline: movie.projectLogline,
+                continuityBible: movie.continuityBible || {},
+                lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${actualStart - 1}`,
+                startNum: actualStart,
+                endNum: bEnd,
+                language: state.lang
+              })
+            });
+            clearTimeout(tB);
+            const pB = await resB.json();
+            if (resB.ok && Array.isArray(pB.scenes)) {
+              pB.scenes.forEach((sc, i) => state.scenes.push({ id: `sc-${bStart}-` + Date.now() + '-' + i, ...sc }));
+              saveState();
+              renderAll();
+            }
+          } catch (bErr) {
+            console.warn(`Batch ${stepLbl} skipped:`, bErr.message);
           }
-        } catch (p2Err) {
-          console.warn('Part 2 skipped:', p2Err.message);
+        }
+        const lastTitle = (state.scenes || []).slice(-1)[0]?.title || '';
+        if (state.scenes.length < 52 && !/credit|ക്രെഡിറ്റ്/i.test(lastTitle)) {
+          const nextStart = state.scenes.length + 1;
+          btn.textContent = state.lang === 'ml'
+            ? `⏳ 5/5: ക്ലൈമാക്സ് & എൻഡ് ക്രെഡിറ്റ് (${nextStart}–52) പൂർത്തിയാക്കുന്നു...`
+            : `⏳ 5/5: Completing Climax & End Credits (${nextStart}–52)...`;
+          try {
+            const ctrl5 = new AbortController();
+            const t5 = setTimeout(() => ctrl5.abort(), 75000);
+            const res5 = await fetch('/api/generate-movie-part2', {
+              method: 'POST',
+              signal: ctrl5.signal,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projectTitle: movie.projectTitle,
+                projectLogline: movie.projectLogline,
+                continuityBible: movie.continuityBible || {},
+                lastScene: lastTitle || `Scene ${nextStart - 1}`,
+                startNum: nextStart,
+                endNum: 52,
+                language: state.lang
+              })
+            });
+            clearTimeout(t5);
+            const p5 = await res5.json();
+            if (res5.ok && Array.isArray(p5.scenes)) {
+              p5.scenes.forEach((sc, i) => state.scenes.push({ id: 'sc-5-' + Date.now() + '-' + i, ...sc }));
+              saveState();
+              renderAll();
+            }
+          } catch (e5) {
+            console.warn('Auto-extend skipped:', e5.message);
+          }
         }
         showToast(state.lang === 'ml' ? 'സമ്പൂർണ്ണ സിനിമയും തുടർച്ചയും തയ്യാറായി!' : 'Full Movie & Continuity Generated!');
       } catch (err) {
