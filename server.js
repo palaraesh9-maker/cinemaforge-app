@@ -45,7 +45,11 @@ async function getTopTodayTrends(region = 'IN') {
 }
 
 function extractJson(text) {
-  const cleaned = String(text || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const cleaned = String(text || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start !== -1 && end !== -1) {
@@ -71,7 +75,7 @@ async function callAI(prompt, language) {
       try {
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(28000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -81,17 +85,17 @@ async function callAI(prompt, language) {
           body: JSON.stringify({
             model: modelId,
             messages: [{ role: 'user', content: prompt }],
-            max_tokens: 3500,
-            reasoning: { exclude: true }
+            max_tokens: 3500
           })
         });
         const data = await response.json();
-        if (response.ok && data.choices?.[0]?.message?.content) {
-          return extractJson(data.choices[0].message.content);
+        const content = data.choices?.[0]?.message?.content;
+        if (response.ok && content && content.trim()) {
+          return extractJson(content);
         }
-        lastErr = `${modelId}: ${data.error?.message || response.status}`;
+        lastErr = `${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`;
       } catch (fetchErr) {
-        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (25s)' : fetchErr.message}`;
+        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (28s)' : fetchErr.message}`;
       }
     }
     throw new Error(lastErr);
