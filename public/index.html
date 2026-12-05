@@ -1270,13 +1270,17 @@
       const btn = document.getElementById('ai-generate-btn');
       btn.disabled = true;
       const oldText = btn.textContent;
-      btn.textContent = state.lang === 'ml' ? '⏳ AI സിനിമ തയ്യാറാക്കുന്നു...' : '⏳ Generating Movie...';
+      btn.textContent = state.lang === 'ml' ? '⏳ ഭാഗം 1/2 (സീൻ 1–20) തയ്യാറാക്കുന്നു...' : '⏳ Generating Part 1/2 (Scenes 1–20)...';
       try {
+        const ctrl1 = new AbortController();
+        const t1 = setTimeout(() => ctrl1.abort(), 90000);
         const res = await fetch('/api/generate-movie', {
           method: 'POST',
+          signal: ctrl1.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic, language: state.lang })
         });
+        clearTimeout(t1);
         const movie = await res.json();
         if (!res.ok) throw new Error(movie.error || 'AI generation failed');
 
@@ -1309,6 +1313,33 @@
         }
         saveState();
         renderAll();
+        btn.textContent = state.lang === 'ml' ? '⏳ ഭാഗം 2/2 (സീൻ 21–40) തയ്യാറാക്കുന്നു...' : '⏳ Generating Part 2/2 (Scenes 21–40)...';
+        try {
+          const ctrl2 = new AbortController();
+          const t2 = setTimeout(() => ctrl2.abort(), 90000);
+          const res2 = await fetch('/api/generate-movie-part2', {
+            method: 'POST',
+            signal: ctrl2.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              projectTitle: movie.projectTitle,
+              projectLogline: movie.projectLogline,
+              continuityBible: movie.continuityBible || {},
+              lastScene: (movie.scenes || []).slice(-1)[0]?.title || 'Scene 20',
+              startNum: (movie.scenes || []).length + 1,
+              language: state.lang
+            })
+          });
+          clearTimeout(t2);
+          const p2 = await res2.json();
+          if (res2.ok && Array.isArray(p2.scenes)) {
+            p2.scenes.forEach((sc, i) => state.scenes.push({ id: 'sc2-' + Date.now() + '-' + i, ...sc }));
+            saveState();
+            renderAll();
+          }
+        } catch (p2Err) {
+          console.warn('Part 2 skipped:', p2Err.message);
+        }
         showToast(state.lang === 'ml' ? 'സമ്പൂർണ്ണ സിനിമയും തുടർച്ചയും തയ്യാറായി!' : 'Full Movie & Continuity Generated!');
       } catch (err) {
         showToast(err.message);
