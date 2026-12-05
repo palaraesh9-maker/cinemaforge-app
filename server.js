@@ -60,10 +60,14 @@ function extractJson(text) {
 
 let cachedFreeModels = [];
 let cachedFreeAt = 0;
+let lastWorkingOpenRouterModel = null;
+let geminiBlocked = false;
 
 async function getLiveOpenRouterFreeModels() {
   if (cachedFreeModels.length > 0 && Date.now() - cachedFreeAt < 600000) {
-    return cachedFreeModels;
+    return lastWorkingOpenRouterModel
+      ? [lastWorkingOpenRouterModel, ...cachedFreeModels.filter((m) => m !== lastWorkingOpenRouterModel)]
+      : cachedFreeModels;
   }
   try {
     const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(8000) });
@@ -72,11 +76,13 @@ async function getLiveOpenRouterFreeModels() {
       .filter((m) => String(m.pricing?.prompt) === '0' && String(m.pricing?.completion) === '0' && !/r1|think|reasoning/i.test(m.id))
       .map((m) => m.id);
     const preferred = list.filter((id) => /gemma|llama|qwen|mistral|gpt-oss/i.test(id));
-    cachedFreeModels = [...new Set(['openrouter/free', ...preferred, ...list])].slice(0, 6);
+    cachedFreeModels = [...new Set([...preferred, 'openrouter/free', ...list])].slice(0, 6);
     cachedFreeAt = Date.now();
-    return cachedFreeModels;
+    return lastWorkingOpenRouterModel
+      ? [lastWorkingOpenRouterModel, ...cachedFreeModels.filter((m) => m !== lastWorkingOpenRouterModel)]
+      : cachedFreeModels;
   } catch (e) {
-    return ['openrouter/free'];
+    return lastWorkingOpenRouterModel ? [lastWorkingOpenRouterModel, 'openrouter/free'] : ['openrouter/free'];
   }
 }
 
@@ -86,14 +92,13 @@ async function callAI(prompt, language) {
   const openRouterKey = process.env.OPENROUTER_API_KEY;
   const errors = [];
 
-  // 1. Gemini API
-  if (geminiKey) {
+  if (geminiKey && !geminiBlocked) {
     for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
         const response = await fetch(url, {
           method: 'POST',
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(15000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
@@ -103,26 +108,29 @@ async function callAI(prompt, language) {
         const data = await response.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
         if (response.ok && text) return extractJson(text);
-        errors.push(`Gemini(${gMod}): ${data.error?.message || response.status}`);
-        if (/location is not supported/i.test(data.error?.message || '')) break;
+        const msg = data.error?.message || String(response.status);
+        errors.push(`Gemini(${gMod}): ${msg}`);
+        if (/location is not supported|no longer available/i.test(msg)) {
+          geminiBlocked = true;
+          break;
+        }
       } catch (err) {
         errors.push(`Gemini(${gMod}): ${err.message}`);
       }
     }
   }
 
-  // 2. Groq API (if set)
   if (groqKey) {
     for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(20000),
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
           body: JSON.stringify({
             model: gModel,
             messages: [{ role: 'user', content: prompt }],
-            max_tokens: 3500,
+            max_tokens: 2500,
             response_format: { type: 'json_object' }
           })
         });
@@ -136,14 +144,13 @@ async function callAI(prompt, language) {
     }
   }
 
-  // 3. OpenRouter API with live free-model discovery
   if (openRouterKey) {
     const modelsToTry = await getLiveOpenRouterFreeModels();
     for (const modelId of modelsToTry) {
       try {
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(35000),
+          signal: AbortSignal.timeout(22000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -153,17 +160,18 @@ async function callAI(prompt, language) {
           body: JSON.stringify({
             model: modelId,
             messages: [{ role: 'user', content: prompt }],
-            max_tokens: 3500
+            max_tokens: 2500
           })
         });
         const data = await response.json();
         const content = data.choices?.[0]?.message?.content;
         if (response.ok && content && content.trim()) {
+          lastWorkingOpenRouterModel = modelId;
           return extractJson(content);
         }
         errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
       } catch (fetchErr) {
-        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out' : fetchErr.message}`);
+        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (22s)' : fetchErr.message}`);
       }
     }
   }
