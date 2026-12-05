@@ -65,19 +65,26 @@ async function callAI(prompt, language) {
       : ['openrouter/free'];
     let lastErr = 'OpenRouter API error';
     for (const modelId of modelsToTry) {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openRouterKey}`,
-          'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
-          'X-Title': 'CinemaForge Studio'
-        },
-        body: JSON.stringify({
-          model: modelId,
-          messages: [{ role: 'user', content: prompt }]
-        })
-      });
+      let response;
+      try {
+        response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          signal: AbortSignal.timeout(45000),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
+            'X-Title': 'CinemaForge Studio'
+          },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+      } catch (fetchErr) {
+        lastErr = fetchErr.name === 'TimeoutError' ? 'AI model timed out (45s), trying fallback...' : fetchErr.message;
+        continue;
+      }
       const data = await response.json();
       if (response.ok && data.choices?.[0]?.message?.content) {
         return extractJson(data.choices[0].message.content);
@@ -222,35 +229,7 @@ Return ONLY valid JSON:
 
     const part1 = await callAI(promptPart1, language);
 
-    const charSummary = (part1.continuityBible?.characters || [])
-      .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
-      .join(' | ');
-    const lastScene = (part1.scenes || []).slice(-1)[0]?.title || 'Scene 20';
-
-    const promptPart2 = `Continue the 40-scene Google Flow short movie "${part1.projectTitle}".
-Logline: ${part1.projectLogline}
-EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
-Last completed scene: ${lastScene}.
-Now generate Scenes 21 to 40 (20 scenes, EVERY scene is 8 seconds), building to a gripping climax (Scenes 32-37), resolution (38-39), and Scene 40 End Credits (16:9 end credits card).
-Follow ALL strict rules:
-- Dynamic mid-action poses in IMAGE PROMPT for action scenes.
-- Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
-- continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
-- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion".
-Return ONLY valid JSON:
-{
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string"}]
-}`;
-
-    let part2Scenes = [];
-    try {
-      const part2 = await callAI(promptPart2, language);
-      if (Array.isArray(part2.scenes)) part2Scenes = part2.scenes;
-    } catch (e) {
-      console.error('Part 2 fallback:', e.message);
-    }
-
-    const allScenes = [...(part1.scenes || []), ...part2Scenes].map((sc, i) => ({
+    const allScenes = (part1.scenes || []).map((sc, i) => ({
       ...sc,
       duration: 8,
       sceneNumber: String(i + 1).padStart(2, '0'),
@@ -269,6 +248,45 @@ Return ONLY valid JSON:
     writeDB(db);
 
     res.json(movie);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+app.post('/api/generate-movie-part2', async (req, res) => {
+  try {
+    const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 20', startNum = 21, language = 'ml' } = req.body || {};
+    const targetLang = language === 'ml'
+      ? 'Malayalam (USE MALAYALAM UNICODE SCRIPT മലയാളം for spoken dialogue lines)'
+      : 'English';
+    const charSummary = (continuityBible?.characters || [])
+      .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
+      .join(' | ');
+
+    const promptPart2 = `Continue the 40-scene Google Flow short movie "${projectTitle}".
+Logline: ${projectLogline}
+EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
+Last completed scene: ${lastScene}.
+Now generate Scenes ${startNum} to 40 (EVERY scene is 8 seconds), building to a gripping climax (Scenes 32-37), resolution (38-39), and Scene 40 End Credits (16:9 end credits card).
+Follow ALL strict rules:
+- Dynamic mid-action poses in IMAGE PROMPT for action scenes.
+- Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
+- continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
+- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion".
+Return ONLY valid JSON:
+{
+  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string"}]
+}`;
+
+    const part2 = await callAI(promptPart2, language);
+    const added = (part2.scenes || []).map((sc, idx) => ({
+      ...sc,
+      duration: 8,
+      sceneNumber: String(startNum + idx).padStart(2, '0'),
+      flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
+    }));
+    res.json({ scenes: added });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
