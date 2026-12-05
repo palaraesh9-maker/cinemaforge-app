@@ -12,7 +12,7 @@ import edge_tts
 from PIL import Image, ImageDraw, ImageFont
 
 os.makedirs('output/clips', exist_ok=True)
-os.makedirs('output/frames', exist_ok=True)
+os.makedirs('output/reference_images', exist_ok=True)
 os.makedirs('output/audio', exist_ok=True)
 
 with open('render_job.json', 'r', encoding='utf-8') as f:
@@ -22,7 +22,14 @@ lang = job.get('language', 'ml')
 project_title = job.get('projectTitle', 'CinemaForge Movie')
 scenes = job.get('scenes', [])
 yt = job.get('youtube', {})
+bible = job.get('continuityBible', {})
+trim_flash = bool(job.get('trimFlash', False))
+burn_captions = bool(job.get('burnCaptions', False))
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
+POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
+
+def has_malayalam(text):
+    return bool(re.search(r'[\u0D00-\u0D7F]', str(text or '')))
 
 def find_font(prefer_malayalam=True):
     if prefer_malayalam:
@@ -42,9 +49,6 @@ def find_font(prefer_malayalam=True):
             return hits[0]
     return None
 
-def has_malayalam(text):
-    return bool(re.search(r'[\u0D00-\u0D7F]', str(text or '')))
-
 def get_font(size, text=''):
     fp = find_font(prefer_malayalam=has_malayalam(text))
     if fp:
@@ -55,20 +59,19 @@ def get_font(size, text=''):
     return ImageFont.load_default()
 
 def make_title_card(filename, heading, subheading=''):
-    img = Image.new('RGB', (1280, 720), (8, 12, 24))
+    img = Image.new('RGB', (1920, 1080), (8, 12, 24))
     draw = ImageDraw.Draw(img)
-    draw.rectangle([(0, 0), (1280, 92)], fill=(0, 0, 0))
-    draw.rectangle([(0, 628), (1280, 720)], fill=(0, 0, 0))
-    f_big = get_font(44, heading)
-    f_small = get_font(24, subheading)
-    draw.text((640, 320), heading[:55], fill=(251, 191, 36), font=f_big, anchor='mm')
+    draw.rectangle([(0, 0), (1920, 138)], fill=(0, 0, 0))
+    draw.rectangle([(0, 942), (1920, 1080)], fill=(0, 0, 0))
+    f_big = get_font(64, heading)
+    f_small = get_font(34, subheading)
+    draw.text((960, 480), heading[:55], fill=(251, 191, 36), font=f_big, anchor='mm')
     if subheading:
-        draw.text((640, 395), subheading[:75], fill=(226, 232, 240), font=f_small, anchor='mm')
+        draw.text((960, 580), subheading[:75], fill=(226, 232, 240), font=f_small, anchor='mm')
     img.save(filename)
 
 def fetch_scene_image(prompt, filename, seed, fallback_title):
-    clean_prompt = f"{prompt}, cinematic film still, dramatic lighting, photorealistic, 4k"
-    # 1. Try Hugging Face Inference API if HF_TOKEN is set
+    clean_prompt = f"{prompt}, cinematic 16:9 film still, photorealistic, natural realistic framing without watermarks"
     if HF_TOKEN:
         try:
             hf_res = requests.post(
@@ -82,32 +85,45 @@ def fetch_scene_image(prompt, filename, seed, fallback_title):
                     f.write(hf_res.content)
                 return
         except Exception as e:
-            print('HF image fallback:', e)
+            print('HF fallback:', e)
 
-    # 2. Try Pollinations free image endpoint with retries and browser User-Agent
-    encoded = urllib.parse.quote(clean_prompt[:300])
+    encoded = urllib.parse.quote(clean_prompt[:320])
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+    if POLLINATIONS_KEY:
+        headers['Authorization'] = f'Bearer {POLLINATIONS_KEY}'
     for attempt in range(3):
-        url = f"https://image.pollinations.ai/prompt/{encoded}?width=1280&height=720&nologo=true&model=flux&seed={seed + attempt}"
+        url = (
+            f"https://gen.pollinations.ai/image/{encoded}?model=flux&width=1920&height=1080&seed={seed + attempt}"
+            if POLLINATIONS_KEY
+            else f"https://image.pollinations.ai/prompt/{encoded}?width=1920&height=1080&nologo=true&model=flux&seed={seed + attempt}"
+        )
         try:
-            r = requests.get(url, headers=headers, timeout=45)
+            r = requests.get(url, headers=headers, timeout=60)
             ctype = r.headers.get('content-type', '')
             if r.status_code == 200 and 'image' in ctype and len(r.content) > 8000:
                 with open(filename, 'wb') as f:
                     f.write(r.content)
                 return
-            print(f'Pollinations attempt {attempt+1} status={r.status_code} ctype={ctype}')
         except Exception as e:
-            print(f'Pollinations attempt {attempt+1} err:', e)
+            print(f'Pollinations attempt {attempt+1}:', e)
         time.sleep(2)
 
     make_title_card(filename, fallback_title, prompt[:60])
 
-async def make_tts(text, out_mp3):
+def clean_spoken_text(text):
     clean = (text or '').strip()
-    if not clean:
-        clean = ' '
-    # Auto-pick voice matching the actual script of the text so English is never read by Malayalam voice
+    if re.search(r'none\s*\(', clean, flags=re.IGNORECASE):
+        return ''
+    quoted = re.search(r'"([^"]+)"', clean)
+    if quoted:
+        return quoted.group(1).strip()
+    clean = re.sub(r'SPEAKER\s*\([^)]+\):\s*', '', clean, flags=re.IGNORECASE)
+    clean = re.sub(r'ON-SCREEN CHARACTER STATUS:.*', '', clean, flags=re.IGNORECASE)
+    clean = re.sub(r'(?:^|(?<=[.!?\\s]))(?:Voiceover\\s*)?(?:\\([^)]+\\)\\s*)?[A-Za-z\\u0D00-\\u0D7F ]{2,25}(?:says|replies)\\s*', '', clean)
+    return clean.replace('"', '').replace("'", '').strip()
+
+async def make_tts(text, out_mp3):
+    clean = clean_spoken_text(text) or ' '
     tts_voice = 'ml-IN-MidhunNeural' if has_malayalam(clean) else 'en-US-ChristopherNeural'
     communicate = edge_tts.Communicate(clean, tts_voice)
     await communicate.save(out_mp3)
@@ -122,72 +138,174 @@ def get_audio_duration(path):
     except Exception:
         return 5.0
 
+def fmt_srt_time(sec):
+    ms = int(round((sec - int(sec)) * 1000))
+    s = int(sec) % 60
+    m = (int(sec) // 60) % 60
+    h = int(sec) // 3600
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+ref_files = []
 clip_files = []
 
+# Generate Continuity Bible Reference Sheets (00A Characters, 00B Locations, 00C Props)
+for i, ch in enumerate(bible.get('characters', [])[:6]):
+    p = f"output/reference_images/00A_Char_{i+1:02d}.png"
+    prompt = ch.get('sheetPrompt') or f"3-panel character reference sheet on plain neutral background, front view, back view, and one close-up face portrait of {ch.get('name', 'Character')}: {ch.get('appearance', '')}, {ch.get('outfit', '')}"
+    fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
+    ref_files.append(p)
+
+for i, loc in enumerate(bible.get('locations', [])[:6]):
+    p = f"output/reference_images/00B_Loc_{i+1:02d}.png"
+    prompt = loc.get('refPrompt') or f"16:9 empty location reference shot of {loc.get('name', 'Location')}, {loc.get('visualStyle', '')}"
+    fetch_scene_image(prompt, p, 300 + i, loc.get('name', 'Location'))
+    ref_files.append(p)
+
+for i, pr in enumerate(bible.get('props', [])[:6]):
+    p = f"output/reference_images/00C_Prop_{i+1:02d}.png"
+    prompt = pr.get('refPrompt') or f"Isolated prop reference image on plain neutral background of {pr.get('name', 'Prop')}"
+    fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
+    ref_files.append(p)
+
+uploaded_map = {}
+if os.path.isdir('uploaded_clips'):
+    for fn in sorted(os.listdir('uploaded_clips')):
+        if fn.lower().endswith('.mp4'):
+            m = re.match(r'^(\d+)', fn)
+            if m:
+                uploaded_map[f"{int(m.group(1)):02d}"] = os.path.join('uploaded_clips', fn)
+
+srt_entries = []
+timeline_sec = 0.0
+
 for idx, sc in enumerate(scenes):
-    title = sc.get('title', f'Scene {idx+1}')
+    num = f"{idx + 1:02d}"
+    title = sc.get('title', f'Scene {num}')
     dialogue = sc.get('dialogue', '')
     prompt = sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}"
 
-    frame_path = f"output/frames/frame_{idx:02d}.png"
-    audio_path = f"output/audio/audio_{idx:02d}.mp3"
-    clip_path = f"output/clips/clip_{idx:02d}.mp4"
+    frame_path = f"output/reference_images/{num}_ref.png"
+    audio_path = f"output/audio/{num}_audio.mp3"
+    clip_path = f"output/clips/{num}_clip.mp4"
 
-    is_bookend = idx == 0 or idx == len(scenes) - 1 or 'title card' in title.lower() or 'end credit' in title.lower()
-    if is_bookend:
-        sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
-        heading = project_title if idx == 0 else title
-        make_title_card(frame_path, heading, sub)
-        dur = 5.0
-        subprocess.run([
-            'ffmpeg', '-y', '-loop', '1', '-i', frame_path,
-            '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
-            '-t', str(dur),
-            '-vf', 'scale=1280:720,drawbox=x=0:y=0:w=1280:h=92:color=black@1:t=fill,drawbox=x=0:y=628:w=1280:h=92:color=black@1:t=fill',
+    # If user uploaded a Google Flow clip for this scene number, clean start/end hums, optionally trim 1.2s ref flash & scale cleanly!
+    if num in uploaded_map:
+        src_clip = uploaded_map[num]
+        cmd = ['ffmpeg', '-y']
+        if trim_flash:
+            cmd += ['-ss', '1.2']
+        cmd += [
+            '-i', src_clip,
+            '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill',
+            '-af', 'silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08',
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
-            '-c:a', 'aac', '-shortest', clip_path
-        ], check=True)
+            '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
+        ]
+        subprocess.run(cmd, check=True)
+        subprocess.run(['ffmpeg', '-y', '-i', clip_path, '-vframes', '1', frame_path], check=False)
+        clip_dur = get_audio_duration(clip_path)
     else:
-        fetch_scene_image(prompt, frame_path, 1000 + idx, title)
-        has_audio = len(dialogue.strip()) > 2
-        if has_audio:
-            asyncio.run(make_tts(dialogue, audio_path))
-            audio_dur = get_audio_duration(audio_path)
-            # Keep pacing tight right around actual dialogue length (no long silent gaps)
-            dur = min(45.0, max(5.0, audio_dur + 1.2))
-            subprocess.run([
-                'ffmpeg', '-y', '-loop', '1', '-i', frame_path, '-i', audio_path,
-                '-t', str(dur),
-                '-vf', "scale=1280:720,zoompan=z='min(zoom+0.0008,1.12)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720,drawbox=x=0:y=0:w=1280:h=92:color=black@1:t=fill,drawbox=x=0:y=628:w=1280:h=92:color=black@1:t=fill",
-                '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
-                '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-af', 'apad', '-shortest', clip_path
-            ], check=True)
-        else:
-            dur = 6.0
+        is_bookend = idx == 0 or idx == len(scenes) - 1 or 'title card' in title.lower() or 'end credit' in title.lower()
+        if is_bookend:
+            sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
+            heading = project_title if idx == 0 else title
+            make_title_card(frame_path, heading, sub)
+            clip_dur = 6.0
             subprocess.run([
                 'ffmpeg', '-y', '-loop', '1', '-i', frame_path,
                 '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
-                '-t', str(dur),
-                '-vf', "scale=1280:720,zoompan=z='min(zoom+0.0008,1.12)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720,drawbox=x=0:y=0:w=1280:h=92:color=black@1:t=fill,drawbox=x=0:y=628:w=1280:h=92:color=black@1:t=fill",
+                '-t', str(clip_dur),
+                '-vf', 'scale=1920:1080,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill',
                 '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
                 '-c:a', 'aac', '-shortest', clip_path
             ], check=True)
+        else:
+            fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
+            is_song_scene = 'song' in title.lower() or 'montage' in title.lower() or 'none (silent' in dialogue.lower()
+            has_audio = (not is_song_scene) and len(clean_spoken_text(dialogue)) > 1
+            if has_audio:
+                asyncio.run(make_tts(dialogue, audio_path))
+                audio_dur = get_audio_duration(audio_path)
+                clip_dur = min(20.0, max(6.0, audio_dur + 1.0))
+                subprocess.run([
+                    'ffmpeg', '-y', '-loop', '1', '-i', frame_path, '-i', audio_path,
+                    '-t', str(clip_dur),
+                    '-vf', "scale=1920:1080,zoompan=z='min(zoom+0.0006,1.10)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill",
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
+                    '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-af', 'apad', '-shortest', clip_path
+                ], check=True)
+            else:
+                clip_dur = 8.0
+                subprocess.run([
+                    'ffmpeg', '-y', '-loop', '1', '-i', frame_path,
+                    '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
+                    '-t', str(clip_dur),
+                    '-vf', "scale=1920:1080,zoompan=z='min(zoom+0.0006,1.10)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill",
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
+                    '-c:a', 'aac', '-shortest', clip_path
+                ], check=True)
 
+    spoken = clean_spoken_text(dialogue)
+    if spoken and idx > 0 and idx < len(scenes) - 1:
+        srt_entries.append((len(srt_entries) + 1, timeline_sec + 0.3, timeline_sec + max(1.5, clip_dur - 0.3), spoken))
+    timeline_sec += clip_dur
+
+    ref_files.append(frame_path)
     clip_files.append(clip_path)
+
+# Generate SRT subtitle file
+srt_path = 'output/Full_Movie_Subtitles.srt'
+with open(srt_path, 'w', encoding='utf-8') as sf:
+    for idx_s, start_s, end_s, txt in srt_entries:
+        sf.write(f"{idx_s}\n{fmt_srt_time(start_s)} --> {fmt_srt_time(end_s)}\n{txt}\n\n")
+
+# If song.mp3 is provided in repository root, sync it across all Song Montage clips cleanly
+if os.path.exists('song.mp3'):
+    song_offset = 0.0
+    for idx, sc in enumerate(scenes):
+        t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '')).lower()
+        if 'song' in t_low or 'montage' in t_low or 'none (silent' in t_low:
+            c_path = clip_files[idx]
+            synced_path = c_path.replace('.mp4', '_song.mp4')
+            clip_dur = get_audio_duration(c_path)
+            subprocess.run([
+                'ffmpeg', '-y', '-i', c_path, '-ss', str(song_offset), '-t', str(clip_dur), '-i', 'song.mp3',
+                '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2',
+                '-shortest', synced_path
+            ], check=True)
+            os.replace(synced_path, c_path)
+            song_offset += clip_dur
 
 with open('output/concat.txt', 'w') as f:
     for c in clip_files:
         f.write(f"file '{os.path.abspath(c)}'\n")
 
+vf_master = 'scale=3840:2160:flags=lanczos'
+if burn_captions and os.path.exists(srt_path) and len(srt_entries) > 0:
+    vf_master += f",subtitles={srt_path}:force_style='FontName=Noto Sans Malayalam,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,MarginV=45'"
+
 subprocess.run([
     'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'output/Full_Movie_Final.mp4'
+    '-vf', vf_master,
+    '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '192k', 'output/Full_Movie_4K.mp4'
 ], check=True)
+
+probe = subprocess.check_output([
+    'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'stream=width,height', '-of', 'json', 'output/Full_Movie_4K.mp4'
+]).decode()
+print('4K Audit:', probe)
 
 with zipfile.ZipFile('output/clips.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
     for c in clip_files:
         zf.write(c, os.path.basename(c))
 
+with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+    for r in ref_files:
+        if os.path.exists(r):
+            zf.write(r, os.path.basename(r))
+
 thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
 fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
-print('Render complete: output/Full_Movie_Final.mp4')
+print('4K Master Render Complete!')
