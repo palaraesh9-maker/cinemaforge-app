@@ -1336,7 +1336,7 @@
       btn.textContent = state.lang === 'ml' ? '⏳ സ്റ്റെപ്പ് 1: കഥയും കഥാപാത്രങ്ങളും...' : '⏳ Step 1: Story & Characters...';
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 75000);
+        const timer = setTimeout(() => ctrl.abort(), 110000);
         const res = await fetch('/api/generate-movie', {
           method: 'POST',
           signal: ctrl.signal,
@@ -1398,7 +1398,7 @@
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 75000);
+        const timer = setTimeout(() => ctrl.abort(), 110000);
         const res = await fetch('/api/generate-movie-part2', {
           method: 'POST',
           signal: ctrl.signal,
