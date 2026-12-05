@@ -59,12 +59,36 @@ function extractJson(text) {
 }
 
 async function callAI(prompt, language) {
+  const geminiKey = process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
   let lastErr = 'No AI API key configured.';
 
-  // 1. Fastest Free Tier (~500 tok/s, 2-4s): Groq
+  // 1. Fastest Free Tier: Gemini API (gemini-3.5-flash-lite)
+  if (geminiKey) {
+    for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          signal: AbortSignal.timeout(25000),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (response.ok && text) return extractJson(text);
+        lastErr = `Gemini(${gMod}): ${data.error?.message || response.status}`;
+      } catch (err) {
+        lastErr = `Gemini(${gMod}): ${err.message}`;
+      }
+    }
+  }
+
+  // 2. Fallback: Groq
   if (groqKey) {
     for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']) {
       try {
@@ -91,18 +115,13 @@ async function callAI(prompt, language) {
     }
   }
 
-  // 2. Free Tier: OpenRouter (put openrouter/free FIRST with 65s timeout so it isn't cut off early)
+  // 3. Fallback: OpenRouter
   if (openRouterKey) {
-    const modelsToTry = [
-      'openrouter/free',
-      'google/gemma-4-26b-a4b-it:free',
-      'google/gemma-3-27b-it:free'
-    ];
-    for (const modelId of modelsToTry) {
+    for (const modelId of ['openrouter/free', 'google/gemma-4-26b-a4b-it:free', 'google/gemma-3-27b-it:free']) {
       try {
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(65000),
+          signal: AbortSignal.timeout(45000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -122,30 +141,8 @@ async function callAI(prompt, language) {
         }
         lastErr = `${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`;
       } catch (fetchErr) {
-        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (65s)' : fetchErr.message}`;
+        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (45s)' : fetchErr.message}`;
       }
-    }
-  }
-
-  // 3. Fallback: Gemini
-  if (geminiKey) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        signal: AbortSignal.timeout(25000),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' }
-        })
-      });
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (response.ok && text) return extractJson(text);
-      lastErr = data.error?.message || lastErr;
-    } catch (err) {
-      lastErr = err.message;
     }
   }
 
