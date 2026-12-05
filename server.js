@@ -60,14 +60,18 @@ async function callAI(prompt, language) {
   const geminiKey = process.env.GEMINI_API_KEY;
 
   if (openRouterKey) {
-    const modelsToTry = ['openrouter/free', 'google/gemma-4-26b-a4b-it:free'];
+    const modelsToTry = [
+      'google/gemma-4-26b-a4b-it:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'google/gemma-3-27b-it:free',
+      'openrouter/free'
+    ];
     let lastErr = 'OpenRouter API error';
     for (const modelId of modelsToTry) {
-      let response;
       try {
-        response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(28000),
+          signal: AbortSignal.timeout(25000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -77,18 +81,18 @@ async function callAI(prompt, language) {
           body: JSON.stringify({
             model: modelId,
             messages: [{ role: 'user', content: prompt }],
-            max_tokens: 4096
+            max_tokens: 3500,
+            reasoning: { exclude: true }
           })
         });
+        const data = await response.json();
+        if (response.ok && data.choices?.[0]?.message?.content) {
+          return extractJson(data.choices[0].message.content);
+        }
+        lastErr = `${modelId}: ${data.error?.message || response.status}`;
       } catch (fetchErr) {
-        lastErr = fetchErr.name === 'TimeoutError' ? 'AI model timed out (45s), trying fallback...' : fetchErr.message;
-        continue;
+        lastErr = `${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (25s)' : fetchErr.message}`;
       }
-      const data = await response.json();
-      if (response.ok && data.choices?.[0]?.message?.content) {
-        return extractJson(data.choices[0].message.content);
-      }
-      lastErr = data.error?.message || lastErr;
     }
     throw new Error(lastErr);
   } else if (groqKey) {
