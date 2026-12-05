@@ -69,7 +69,7 @@ async function callAI(prompt, language) {
       try {
         response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(45000),
+          signal: AbortSignal.timeout(35000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -78,7 +78,8 @@ async function callAI(prompt, language) {
           },
           body: JSON.stringify({
             model: modelId,
-            messages: [{ role: 'user', content: prompt }]
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 4096
           })
         });
       } catch (fetchErr) {
@@ -99,6 +100,7 @@ async function callAI(prompt, language) {
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
         messages: [{ role: 'user', content: prompt }],
+            max_tokens: 4096,
         response_format: { type: 'json_object' }
       })
     });
@@ -193,7 +195,7 @@ app.post('/api/generate-movie', async (req, res) => {
 
     const promptPart1 = `You are a professional Hollywood & Malayalam Google Flow film director.
 ${trendContext}
-Create Part 1 (Title Card + Scenes 2 to 20, total 20 scenes, EVERY scene is 8 seconds) of a 40-scene (5m 20s) theater-style short movie.
+Create Part 1 (Title Card + Scenes 2 to 10, total 10 scenes, EVERY scene is 8 seconds) of a 40-scene (5m 20s) theater-style short movie.
 LANGUAGE: Spoken dialogue lines inside DIALOGUE/NARRATION, projectTitle, logline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, negativePrompt, lightingPalette in English.
 
 CRITICAL CONTINUITY BIBLE RULES (from Pro Flow Workflows):
@@ -209,7 +211,7 @@ STRICT 8-SECOND FLOW PROMPT RULES:
 - SONG SCENES (Scenes 14-18): ZERO generated audio so external MP3 music syncs cleanly. If singing on-screen: "lips moving silently in natural singing rhythm, ZERO audio, no audible voice"; if montage: "silent montage, zero audio, no speaking". dialogue: "NONE (Silent visual montage for external MP3 song)", sfx: "NONE (Silent clip)".
 - DIALOGUE RULE FOR 8s CLIPS: Keep spoken lines concise (MAX 12-16 words per clip!), ALWAYS enclosed in double quotation marks ("..."), and explicitly name WHICH character speaks first, facial reaction, and emotion so Flow never swaps voices or talks over itself:
   - dialogue: "SPEAKER (ON-SCREEN, VISIBLE IN FRAME): [Name] in [outfit] says with [emotion]: \\"[12-16 words max in ${targetLang}]\\". ON-SCREEN CHARACTER STATUS: Speaks naturally; steady posture."
-- VIDEO PROMPT (Scenes 2-20): "Steady straight 16:9 camera framing with zero rotation, zero orbit, and zero circular motion; [character action & natural lip movement], controlled posture without spinning or turning around, strict clean dialogue start and end with zero filler humming, zero throat clearing, and zero trailing sigh, natural 8-second motion."
+- VIDEO PROMPT (Scenes 2-10): "Steady straight 16:9 camera framing with zero rotation, zero orbit, and zero circular motion; [character action & natural lip movement], controlled posture without spinning or turning around, strict clean dialogue start and end with zero filler humming, zero throat clearing, and zero trailing sigh, natural 8-second motion."
 
 Return ONLY valid JSON:
 {
@@ -256,19 +258,24 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 20', startNum = 21, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE MALAYALAM UNICODE SCRIPT മലയാളം for spoken dialogue lines)'
       : 'English';
     const charSummary = (continuityBible?.characters || [])
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
+    const endingNote = endNum >= 50
+      ? `Conclude the story naturally between Scenes ${startNum} and 52, finishing with the final Resolution and End Credits (16:9 end credits card).`
+      : endNum >= 40
+        ? 'If the story needs more room for the climax & resolution, end Scene 40 at a dramatic cliffhanger WITHOUT End Credits; otherwise finish with End Credits at Scene 40.'
+        : `Continue the story naturally from Scene ${startNum} to ${endNum} (include Song Montage visuals in Scenes 14-18 with silent audio).`;
 
     const promptPart2 = `Continue the 40-scene Google Flow short movie "${projectTitle}".
 Logline: ${projectLogline}
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
-Now generate Scenes ${startNum} to 40 (EVERY scene is 8 seconds), building to a gripping climax (Scenes 32-37), resolution (38-39), and Scene 40 End Credits (16:9 end credits card).
+Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${endingNote}
 Follow ALL strict rules:
 - Dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
