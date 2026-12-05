@@ -31,7 +31,7 @@ async function getTopTodayTrends(region = 'IN') {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) return [];
   const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=${region}&maxResults=10&key=${apiKey}`;
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
   const json = await response.json();
   if (!response.ok || !Array.isArray(json.items)) return [];
   return json.items
@@ -60,16 +60,14 @@ async function callAI(prompt, language) {
   const geminiKey = process.env.GEMINI_API_KEY;
 
   if (openRouterKey) {
-    const modelsToTry = language === 'ml'
-      ? ['google/gemma-4-26b-a4b-it:free', 'openrouter/free']
-      : ['openrouter/free'];
+    const modelsToTry = ['openrouter/free', 'google/gemma-4-26b-a4b-it:free'];
     let lastErr = 'OpenRouter API error';
     for (const modelId of modelsToTry) {
       let response;
       try {
         response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(35000),
+          signal: AbortSignal.timeout(28000),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${openRouterKey}`,
@@ -154,7 +152,7 @@ function formatSceneFlow(sc, idx) {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'v9-studio',
+    version: 'v10-stepwise',
     hasYoutubeKey: Boolean(process.env.YOUTUBE_API_KEY),
     hasOpenRouterKey: Boolean(process.env.OPENROUTER_API_KEY)
   });
@@ -195,23 +193,11 @@ app.post('/api/generate-movie', async (req, res) => {
 
     const promptPart1 = `You are a professional Hollywood & Malayalam Google Flow film director.
 ${trendContext}
-Create Part 1 (Title Card + Scenes 2 to 10, total 10 scenes, EVERY scene is 8 seconds) of a 40-scene (5m 20s) theater-style short movie.
-LANGUAGE: Spoken dialogue lines inside DIALOGUE/NARRATION, projectTitle, logline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, negativePrompt, lightingPalette in English.
-
-CRITICAL CONTINUITY BIBLE RULES (from Pro Flow Workflows):
-1. Characters: Define 3-view plain neutral background Character Sheets (Front full-body, Back view, ONE single Close-up face portrait on plain neutral background so reference matching never confuses multiple faces). Include exact voiceProfile (age, pitch, regional tone, sample line) and wardrobeSwapPrompt (to change outfit later while locking face).
-2. Locations & Props: Define key Locations (with refPrompt including time-of-day & lighting) and key Props/Objects (with refPrompt on plain neutral background).
-3. Continuity Mode per Scene: Set continuityMode to "Ingredients (Character Lock)" when angle/location changes, "Frames (Exact Joint)" when continuing from previous clip's clear last frame, or "Extend (What Happens Next)" for continuous action.
-
-STRICT 8-SECOND FLOW PROMPT RULES:
-- Scene 1 MUST use Title Card format:
-  - imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: \\"[TITLE]\\". Photorealistic 8k."
-  - videoPrompt: "16:9 camera push through the exact digital textures and volumetric atmosphere of the reference image as 3D text locks into place."
-- ACTION SCENES: Describe dynamic mid-action poses, clear spatial movement, and dramatic 16:9 action framing in IMAGE PROMPT.
-- SONG SCENES (Scenes 14-18): ZERO generated audio so external MP3 music syncs cleanly. If singing on-screen: "lips moving silently in natural singing rhythm, ZERO audio, no audible voice"; if montage: "silent montage, zero audio, no speaking". dialogue: "NONE (Silent visual montage for external MP3 song)", sfx: "NONE (Silent clip)".
-- DIALOGUE RULE FOR 8s CLIPS: Keep spoken lines concise (MAX 12-16 words per clip!), ALWAYS enclosed in double quotation marks ("..."), and explicitly name WHICH character speaks first, facial reaction, and emotion so Flow never swaps voices or talks over itself:
-  - dialogue: "SPEAKER (ON-SCREEN, VISIBLE IN FRAME): [Name] in [outfit] says with [emotion]: \\"[12-16 words max in ${targetLang}]\\". ON-SCREEN CHARACTER STATUS: Speaks naturally; steady posture."
-- VIDEO PROMPT (Scenes 2-10): "Steady straight 16:9 camera framing with zero rotation, zero orbit, and zero circular motion; [character action & natural lip movement], controlled posture without spinning or turning around, strict clean dialogue start and end with zero filler humming, zero throat clearing, and zero trailing sigh, natural 8-second motion."
+Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyrics, and YouTube SEO for a 40-52 scene (5-7 min) theater-style short movie (NO scenes array needed yet).
+LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
+1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
+2. Locations & Props: 2-3 key locations & props with refPrompt.
+3. Songs: 1 fitting song with full original lyrics for Scenes 14-18 Montage.
 
 Return ONLY valid JSON:
 {
@@ -225,7 +211,6 @@ Return ONLY valid JSON:
     "props": [{"name": "string", "refPrompt": "string"}]
   },
   "songs": [{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "lyrics": "string"}],
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string"}],
   "youtube": {"title": "string", "tags": "string", "thumbnailConcept": "string"}
 }`;
 
@@ -265,6 +250,9 @@ app.post('/api/generate-movie-part2', async (req, res) => {
     const charSummary = (continuityBible?.characters || [])
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
+    const startNote = startNum === 1
+      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 camera push through the exact digital textures and volumetric atmosphere of the reference image as 3D text locks into place.").'
+      : '';
     const endingNote = endNum >= 50
       ? `Conclude the story naturally between Scenes ${startNum} and 52, finishing with the final Resolution and End Credits (16:9 end credits card).`
       : endNum >= 40
@@ -275,7 +263,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
 Logline: ${projectLogline}
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
-Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${endingNote}
+Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
 Follow ALL strict rules:
 - Dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
@@ -563,4 +551,4 @@ app.get('/api/uploaded-assets', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`CinemaForge v9 Studio server running on port ${PORT}`));
+app.listen(PORT, () => console.log(`CinemaForge v10 Stepwise server running on port ${PORT}`));
