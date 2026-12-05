@@ -90,7 +90,16 @@
         <div class="flex flex-col sm:flex-row gap-3">
           <input id="ai-topic-input" type="text" placeholder="(Optional) Leave empty to auto-pick today's #1 viral monetizable trend..." class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
           <button type="button" id="ai-generate-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer shrink-0">
-            ⚡ Auto-Create Movie from Today's #1 Trend
+            ⚡ Step 1: Story & Characters
+          </button>
+        </div>
+        <div id="stepwise-gen-bar" class="hidden bg-slate-950 border border-emerald-500/40 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <p id="stepwise-gen-status" class="text-xs font-bold text-emerald-300">✅ Step 1 Complete!</p>
+            <p id="stepwise-gen-sub" class="text-[11px] text-slate-400">Tap Continue to generate the next batch of scenes.</p>
+          </div>
+          <button type="button" id="stepwise-continue-btn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+            ▶ Continue → Step 2 (Scenes 1–10)
           </button>
         </div>
         <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -181,6 +190,11 @@
           </div>
         </form>
         <div id="song-list" class="space-y-2.5"></div>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" onclick="state.activeTab='production';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+          ▶ Continue → Tab 3: Production & Flow Clips
+        </button>
       </div>
     </section>
 
@@ -308,6 +322,11 @@
       </div>
 
       <div id="scene-list" class="space-y-3"></div>
+      <div class="flex justify-end mt-6">
+        <button type="button" onclick="state.activeTab='postprod';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+          ▶ Continue → Tab 4: Post-Production & 4K Render
+        </button>
+      </div>
     </section>
 
     <!-- TAB 4: POST-PRODUCTION -->
@@ -373,6 +392,11 @@
           <span id="post-progress-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">0 / 6</span>
         </div>
         <div id="post-checklist" class="space-y-2.5"></div>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" onclick="state.activeTab='distribution';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+          ▶ Continue → Tab 5: YouTube Upload & Schedule
+        </button>
       </div>
     </section>
 
@@ -1265,36 +1289,71 @@
       }
     });
 
+    function renderStepwiseBar() {
+      const bar = document.getElementById('stepwise-gen-bar');
+      const st = document.getElementById('stepwise-gen-status');
+      const sub = document.getElementById('stepwise-gen-sub');
+      const btn = document.getElementById('stepwise-continue-btn');
+      if (!bar || !st || !sub || !btn) return;
+      if (!state.projectTitle || !state.continuityBible) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const cnt = (state.scenes || []).length;
+      const lastTitle = (state.scenes || []).slice(-1)[0]?.title || '';
+      const hasCredits = cnt >= 35 && /credit|ക്രെഡിറ്റ്/i.test(lastTitle);
+      if (cnt === 0) {
+        st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
+        sub.textContent = state.lang === 'ml' ? 'അടുത്ത 10 സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Scenes 1–10.';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → സ്റ്റെപ്പ് 2 (സീൻ 1–10)' : '▶ Continue → Step 2 (Scenes 1–10)';
+        btn.dataset.mode = 'batch';
+      } else if (cnt < 40 || (cnt < 52 && !hasCredits)) {
+        const nextStart = cnt + 1;
+        const nextEnd = cnt >= 40 ? 52 : Math.min(40, cnt + 10);
+        const stepNum = Math.floor(cnt / 10) + 2;
+        st.textContent = state.lang === 'ml' ? `✅ ഇതുവരെ ${cnt} സീനുകൾ തയ്യാറായി!` : `✅ ${cnt} Scenes Generated So Far!`;
+        sub.textContent = state.lang === 'ml'
+          ? (cnt >= 40 ? 'കഥയുടെ ക്ലൈമാക്സും എൻഡ് ക്രെഡിറ്റും പൂർത്തിയാക്കാൻ Continue അമർത്തുക.' : `അടുത്ത സീനുകൾ (${nextStart}–${nextEnd}) ഉണ്ടാക്കാൻ Continue അമർത്തുക.`)
+          : `Tap Continue to generate Scenes ${nextStart}–${nextEnd}.`;
+        btn.textContent = state.lang === 'ml'
+          ? `▶ Continue → സ്റ്റെപ്പ് ${stepNum} (സീൻ ${nextStart}–${nextEnd})`
+          : `▶ Continue → Step ${stepNum} (Scenes ${nextStart}–${nextEnd})`;
+        btn.dataset.mode = 'batch';
+      } else {
+        st.textContent = state.lang === 'ml' ? `🎉 കഥയും ${cnt} സീനുകളും പൂർണ്ണമായി തയ്യാറായി!` : `🎉 All ${cnt} Scenes Complete!`;
+        sub.textContent = state.lang === 'ml' ? 'ഇനി പാട്ടും ക്ലിപ്പുകളും പരിശോധിക്കാൻ അടുത്ത ടാബിലേക്ക് പോകാം.' : 'Proceed to Tab 2 to review Cast & Songs.';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → Tab 2: പാട്ടും കഥാപാത്രങ്ങളും' : '▶ Continue → Tab 2: Cast & Songs';
+        btn.dataset.mode = 'nextTab';
+      }
+    }
+
     document.getElementById('ai-generate-btn').addEventListener('click', async () => {
-      const topic = document.getElementById('ai-topic-input').value.trim();
       const btn = document.getElementById('ai-generate-btn');
-      btn.disabled = true;
+      const topic = document.getElementById('ai-topic-input').value.trim();
       const oldText = btn.textContent;
-      btn.textContent = state.lang === 'ml' ? '⏳ 1/4: കഥ & സീൻ 1–10 തയ്യാറാക്കുന്നു...' : '⏳ 1/4: Story & Scenes 1–10...';
+      btn.disabled = true;
+      btn.textContent = state.lang === 'ml' ? '⏳ സ്റ്റെപ്പ് 1: കഥയും കഥാപാത്രങ്ങളും...' : '⏳ Step 1: Story & Characters...';
       try {
-        const ctrl1 = new AbortController();
-        const t1 = setTimeout(() => ctrl1.abort(), 90000);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 75000);
         const res = await fetch('/api/generate-movie', {
           method: 'POST',
-          signal: ctrl1.signal,
+          signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic, language: state.lang })
         });
-        clearTimeout(t1);
+        clearTimeout(timer);
         const movie = await res.json();
         if (!res.ok) throw new Error(movie.error || 'AI generation failed');
 
-        if (movie.selectedTrend) {
-          document.getElementById('ai-topic-input').value = movie.selectedTrend;
-        }
+        if (movie.selectedTrend) document.getElementById('ai-topic-input').value = movie.selectedTrend;
         state.projectTitle = movie.projectTitle || state.projectTitle;
         state.projectGenre = movie.projectGenre || state.projectGenre;
         state.projectLogline = movie.projectLogline || state.projectLogline;
+        state.scenes = [];
         if (Array.isArray(movie.songs)) {
           state.songs = movie.songs.map((s, i) => ({ id: 'm-' + Date.now() + '-' + i, ...s }));
-        }
-        if (Array.isArray(movie.scenes)) {
-          state.scenes = movie.scenes.map((sc, i) => ({ id: 'sc-' + Date.now() + '-' + i, ...sc }));
         }
         if (movie.continuityBible?.characters) {
           state.continuityBible = movie.continuityBible;
@@ -1313,75 +1372,8 @@
         }
         saveState();
         renderAll();
-        const batches = [[11, 20, '2/4'], [21, 30, '3/4'], [31, 40, '4/4']];
-        for (const [bStart, bEnd, stepLbl] of batches) {
-          const actualStart = state.scenes.length + 1;
-          btn.textContent = state.lang === 'ml'
-            ? `⏳ ${stepLbl}: സീൻ ${actualStart}–${bEnd} തയ്യാറാക്കുന്നു...`
-            : `⏳ ${stepLbl}: Generating Scenes ${actualStart}–${bEnd}...`;
-          try {
-            const ctrlB = new AbortController();
-            const tB = setTimeout(() => ctrlB.abort(), 75000);
-            const resB = await fetch('/api/generate-movie-part2', {
-              method: 'POST',
-              signal: ctrlB.signal,
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                projectTitle: movie.projectTitle,
-                projectLogline: movie.projectLogline,
-                continuityBible: movie.continuityBible || {},
-                lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${actualStart - 1}`,
-                startNum: actualStart,
-                endNum: bEnd,
-                language: state.lang
-              })
-            });
-            clearTimeout(tB);
-            const pB = await resB.json();
-            if (resB.ok && Array.isArray(pB.scenes)) {
-              pB.scenes.forEach((sc, i) => state.scenes.push({ id: `sc-${bStart}-` + Date.now() + '-' + i, ...sc }));
-              saveState();
-              renderAll();
-            }
-          } catch (bErr) {
-            console.warn(`Batch ${stepLbl} skipped:`, bErr.message);
-          }
-        }
-        const lastTitle = (state.scenes || []).slice(-1)[0]?.title || '';
-        if (state.scenes.length < 52 && !/credit|ക്രെഡിറ്റ്/i.test(lastTitle)) {
-          const nextStart = state.scenes.length + 1;
-          btn.textContent = state.lang === 'ml'
-            ? `⏳ 5/5: ക്ലൈമാക്സ് & എൻഡ് ക്രെഡിറ്റ് (${nextStart}–52) പൂർത്തിയാക്കുന്നു...`
-            : `⏳ 5/5: Completing Climax & End Credits (${nextStart}–52)...`;
-          try {
-            const ctrl5 = new AbortController();
-            const t5 = setTimeout(() => ctrl5.abort(), 75000);
-            const res5 = await fetch('/api/generate-movie-part2', {
-              method: 'POST',
-              signal: ctrl5.signal,
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                projectTitle: movie.projectTitle,
-                projectLogline: movie.projectLogline,
-                continuityBible: movie.continuityBible || {},
-                lastScene: lastTitle || `Scene ${nextStart - 1}`,
-                startNum: nextStart,
-                endNum: 52,
-                language: state.lang
-              })
-            });
-            clearTimeout(t5);
-            const p5 = await res5.json();
-            if (res5.ok && Array.isArray(p5.scenes)) {
-              p5.scenes.forEach((sc, i) => state.scenes.push({ id: 'sc-5-' + Date.now() + '-' + i, ...sc }));
-              saveState();
-              renderAll();
-            }
-          } catch (e5) {
-            console.warn('Auto-extend skipped:', e5.message);
-          }
-        }
-        showToast(state.lang === 'ml' ? 'സമ്പൂർണ്ണ സിനിമയും തുടർച്ചയും തയ്യാറായി!' : 'Full Movie & Continuity Generated!');
+        renderStepwiseBar();
+        showToast(state.lang === 'ml' ? 'സ്റ്റെപ്പ് 1 പൂർത്തിയായി! ഇനി Continue അമർത്തുക.' : 'Step 1 done! Tap Continue for Scenes 1–10.');
       } catch (err) {
         showToast(err.message);
       } finally {
@@ -1390,7 +1382,57 @@
       }
     });
 
+    document.getElementById('stepwise-continue-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('stepwise-continue-btn');
+      if (btn.dataset.mode === 'nextTab') {
+        state.activeTab = 'preprod';
+        saveState();
+        renderAll();
+        return;
+      }
+      const cnt = (state.scenes || []).length;
+      const startNum = cnt + 1;
+      const endNum = cnt >= 40 ? 52 : Math.min(40, cnt + 10);
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 75000);
+        const res = await fetch('/api/generate-movie-part2', {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectTitle: state.projectTitle,
+            projectLogline: state.projectLogline,
+            continuityBible: state.continuityBible || {},
+            lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
+            startNum,
+            endNum,
+            language: state.lang
+          })
+        });
+        clearTimeout(timer);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Batch generation failed');
+        (data.scenes || []).forEach((sc, i) => {
+          state.scenes.push({ id: `sc-${startNum}-` + Date.now() + '-' + i, ...sc });
+        });
+        saveState();
+        renderAll();
+        renderStepwiseBar();
+        showToast(state.lang === 'ml' ? `സീൻ ${startNum}–${state.scenes.length} ചേർത്തു!` : `Added Scenes ${startNum}–${state.scenes.length}!`);
+      } catch (err) {
+        showToast(err.message);
+        btn.textContent = oldText;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     renderAll();
+    renderStepwiseBar();
 
     document.getElementById('run-a2z-btn').addEventListener('click', async () => {
       const box = document.getElementById('a2z-results');
