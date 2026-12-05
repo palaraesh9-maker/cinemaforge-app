@@ -1,7 +1,7 @@
 {
   "name": "cinemaforge-fullstack",
-  "version": "1.0.0",
-  "description": "5-7 Min YouTube Cinema Production Studio (Malayalam & English) with Node.js, Cron Job & Render.com support",
+  "version": "7.0.0",
+  "description": "4K YouTube Cinema Studio with Flow Clip & MP3 Upload, Anti-Hum Audio Cleaning, 45+ Scenes & YouTube Direct Upload",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -9,6 +9,6 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.19.2",
-    "node-cron": "^3.0.3"
+    "multer": "^1.4.5-lts.1"
   }
 }
