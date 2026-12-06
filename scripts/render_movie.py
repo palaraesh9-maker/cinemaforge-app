@@ -25,6 +25,7 @@ yt = job.get('youtube', {})
 bible = job.get('continuityBible', {})
 trim_flash = bool(job.get('trimFlash', False))
 burn_captions = bool(job.get('burnCaptions', False))
+film_grade = bool(job.get('filmGrade', True))
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
 POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
 
@@ -280,16 +281,25 @@ with open('output/concat.txt', 'w') as f:
     for c in clip_files:
         f.write(f"file '{os.path.abspath(c)}'\n")
 
-vf_master = 'scale=3840:2160:flags=lanczos'
+vf_master = 'scale=3840:2160:flags=lanczos' + (',eq=contrast=1.05:saturation=1.08' if film_grade else '')
 if burn_captions and os.path.exists(srt_path) and len(srt_entries) > 0:
     vf_master += f",subtitles={srt_path}:force_style='FontName=Noto Sans Malayalam,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,MarginV=45'"
 
+master_raw = 'output/Full_Movie_4K_raw.mp4' if os.path.exists('bgm.mp3') else 'output/Full_Movie_4K.mp4'
 subprocess.run([
     'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
     '-vf', vf_master,
     '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k', 'output/Full_Movie_4K.mp4'
+    '-c:a', 'aac', '-b:a', '192k', master_raw
 ], check=True)
+
+if os.path.exists('bgm.mp3'):
+    subprocess.run([
+        'ffmpeg', '-y', '-i', master_raw, '-stream_loop', '-1', '-i', 'bgm.mp3',
+        '-filter_complex', '[1:a]volume=0.16[bgm];[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]',
+        '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
+        '-shortest', 'output/Full_Movie_4K.mp4'
+    ], check=True)
 
 probe = subprocess.check_output([
     'ffprobe', '-v', 'error', '-select_streams', 'v:0',
