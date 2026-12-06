@@ -99,7 +99,7 @@
             <p id="stepwise-gen-sub" class="text-[11px] text-slate-400">Tap Continue to generate the next batch of scenes.</p>
           </div>
           <button type="button" id="stepwise-continue-btn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
-            ▶ Continue → Step 2 (Scenes 1–5)
+            ▶ Continue → Step 2 (Scenes 1–3)
           </button>
         </div>
         <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -1305,13 +1305,13 @@
       const hasCredits = cnt >= 35 && /credit|ക്രെഡിറ്റ്/i.test(lastTitle);
       if (cnt === 0) {
         st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
-        sub.textContent = state.lang === 'ml' ? 'അടുത്ത 5 സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Scenes 1–5.';
-        btn.textContent = state.lang === 'ml' ? '▶ Continue → സ്റ്റെപ്പ് 2 (സീൻ 1–5)' : '▶ Continue → Step 2 (Scenes 1–5)';
+        sub.textContent = state.lang === 'ml' ? 'അടുത്ത 3 സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Scenes 1–3.';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → സ്റ്റെപ്പ് 2 (സീൻ 1–3)' : '▶ Continue → Step 2 (Scenes 1–3)';
         btn.dataset.mode = 'batch';
       } else if (cnt < 40 || (cnt < 52 && !hasCredits)) {
         const nextStart = cnt + 1;
-        const nextEnd = cnt >= 40 ? Math.min(52, cnt + 5) : Math.min(40, cnt + 5);
-        const stepNum = Math.floor(cnt / 5) + 2;
+        const nextEnd = cnt >= 40 ? Math.min(52, cnt + 3) : Math.min(40, cnt + 3);
+        const stepNum = Math.floor(cnt / 3) + 2;
         st.textContent = state.lang === 'ml' ? `✅ ഇതുവരെ ${cnt} സീനുകൾ തയ്യാറായി!` : `✅ ${cnt} Scenes Generated So Far!`;
         sub.textContent = state.lang === 'ml'
           ? (cnt >= 40 ? 'കഥയുടെ ക്ലൈമാക്സും എൻഡ് ക്രെഡിറ്റും പൂർത്തിയാക്കാൻ Continue അമർത്തുക.' : `അടുത്ത സീനുകൾ (${nextStart}–${nextEnd}) ഉണ്ടാക്കാൻ Continue അമർത്തുക.`)
@@ -1392,7 +1392,7 @@
       }
       const cnt = (state.scenes || []).length;
       const startNum = cnt + 1;
-      const endNum = cnt >= 40 ? Math.min(52, cnt + 5) : Math.min(40, cnt + 5);
+      const endNum = cnt >= 40 ? Math.min(52, cnt + 3) : Math.min(40, cnt + 3);
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
