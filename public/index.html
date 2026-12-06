@@ -416,6 +416,12 @@
           <label for="yt-thumb" id="ui-lbl-yt-thumb" class="block text-xs font-medium text-slate-400 mb-1">Thumbnail Concept</label>
           <input id="yt-thumb" type="text" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
         </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="copyText(state.ytTitle);showToast('Title Copied!');" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📋 Copy Title</button>
+          <button type="button" onclick="copyText(state.ytTags);showToast('Tags Copied!');" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📋 Copy Tags</button>
+          <button type="button" onclick="copyText(state.ytThumb);showToast('Thumbnail Prompt Copied!');" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📋 Copy Thumbnail Prompt</button>
+          <button type="button" onclick="copyText(state.ytTitle + '\n\n' + state.projectLogline + '\n\nTags: ' + state.ytTags);showToast('Full YouTube Pack Copied!');" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">📋 Copy Full YouTube Pack</button>
+        </div>
       </div>
 
       <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
@@ -912,7 +918,19 @@
           saveState();
           renderCrewAndSongs();
         });
-        div.appendChild(rm);
+        const cpCrew = document.createElement('button');
+        cpCrew.type = 'button';
+        cpCrew.className = 'text-xs bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 rounded px-2 py-1 cursor-pointer';
+        cpCrew.textContent = '📋 Copy';
+        cpCrew.addEventListener('click', () => {
+          copyText(`${member.name} (${member.role}): ${member.wardrobe || ''}`);
+          showToast(state.lang === 'ml' ? 'ക്യാരക്ടർ വിവരം കോപ്പി ചെയ്തു!' : 'Character details copied!');
+        });
+        const actCrew = document.createElement('div');
+        actCrew.className = 'flex items-center gap-1.5 shrink-0';
+        actCrew.appendChild(cpCrew);
+        actCrew.appendChild(rm);
+        div.appendChild(actCrew);
         crewEl.appendChild(div);
       });
 
@@ -925,6 +943,7 @@
           <div class="min-w-0">
             <p class="text-sm font-semibold text-white">🎵 ${song.title}</p>
             <p class="text-xs text-slate-400">${song.mood} • ${song.scene || 'Full Film'}</p>
+            ${song.musicStylePrompt ? `<p class="text-xs text-sky-300 mt-1">🎛️ Style: ${song.musicStylePrompt}</p>` : ''}
             ${song.lyrics ? `<p class="text-xs text-amber-200/80 mt-1 whitespace-pre-line">${song.lyrics}</p>` : ''}
           </div>
         `;
@@ -937,7 +956,24 @@
           saveState();
           renderCrewAndSongs();
         });
-        div.appendChild(rm);
+        const cpSong = document.createElement('button');
+        cpSong.type = 'button';
+        cpSong.className = 'text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded px-2.5 py-1 cursor-pointer';
+        cpSong.textContent = state.lang === 'ml' ? '📋 Flow Music പ്രോംപ്റ്റ് കോപ്പി ചെയ്യുക' : '📋 Copy Flow Music Prompt';
+        cpSong.addEventListener('click', () => {
+          const fullSongPrompt = [
+            song.musicStylePrompt ? `Style: ${song.musicStylePrompt}` : `Style: Cinematic ${song.mood} Malayalam film soundtrack`,
+            '',
+            song.lyrics || `${song.title} (${song.mood})`
+          ].join('\n');
+          copyText(fullSongPrompt);
+          showToast(state.lang === 'ml' ? 'Flow Music പ്രോംപ്റ്റും വരികളും കോപ്പി ചെയ്തു!' : 'Flow Music prompt & lyrics copied!');
+        });
+        const actSong = document.createElement('div');
+        actSong.className = 'flex items-center gap-2 shrink-0';
+        actSong.appendChild(cpSong);
+        actSong.appendChild(rm);
+        div.appendChild(actSong);
         songEl.appendChild(div);
       });
     }
@@ -1635,16 +1671,21 @@
       const bibleContent = document.getElementById('continuity-bible-content');
       if (!bibleBox || !bibleContent) return;
       bibleBox.classList.remove('hidden');
-      const charsHtml = (bible.characters || []).map((c) => `
-        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+      const charsHtml = (bible.characters || []).map((c, idx) => `
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
           <p>• <b class="text-white">${c.name}</b> [${c.sheetName || c.role}]: ${c.appearance} — <i>${c.outfit}</i></p>
           ${c.voiceProfile ? `<p class="text-emerald-300">🎙️ Voice Profile: ${c.voiceProfile}</p>` : ''}
           ${c.sheetPrompt ? `<p class="text-amber-300">🖼️ 3-View Sheet Prompt: ${c.sheetPrompt}</p>` : ''}
           ${c.wardrobeSwapPrompt ? `<p class="text-sky-300">👕 Wardrobe Swap: ${c.wardrobeSwapPrompt}</p>` : ''}
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            ${c.sheetPrompt ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].sheetPrompt);showToast('Sheet Prompt Copied!');" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy 3-View Sheet</button>` : ''}
+            ${c.wardrobeSwapPrompt ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].wardrobeSwapPrompt);showToast('Wardrobe Swap Copied!');" class="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy Wardrobe Swap</button>` : ''}
+            ${c.voiceProfile ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].voiceProfile);showToast('Voice Profile Copied!');" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy Voice</button>` : ''}
+          </div>
         </div>
       `).join('');
-      const locsHtml = (bible.locations || []).map((l) => `<p class="text-slate-300">📍 <b>${l.name}</b>: ${l.refPrompt || l.visualStyle || ''}</p>`).join('');
-      const propsHtml = (bible.props || []).map((p) => `<p class="text-slate-300">🎒 <b>${p.name}</b>: ${p.refPrompt || ''}</p>`).join('');
+      const locsHtml = (bible.locations || []).map((l, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 text-slate-300"><span>📍 <b>${l.name}</b>: ${l.refPrompt || l.visualStyle || ''}</span><button type="button" onclick="copyText(state.continuityBible.locations[${idx}].refPrompt || state.continuityBible.locations[${idx}].visualStyle);showToast('Location Ref Copied!');" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] cursor-pointer">📋 Copy</button></div>`).join('');
+      const propsHtml = (bible.props || []).map((p, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 text-slate-300"><span>🎒 <b>${p.name}</b>: ${p.refPrompt || ''}</span><button type="button" onclick="copyText(state.continuityBible.props[${idx}].refPrompt || '');showToast('Prop Ref Copied!');" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] cursor-pointer">📋 Copy</button></div>`).join('');
       bibleContent.innerHTML = charsHtml + (locsHtml ? `<div class="pt-1">${locsHtml}</div>` : '') + (propsHtml ? `<div class="pt-1">${propsHtml}</div>` : '');
     }
 
@@ -1710,6 +1751,9 @@
         ${sc.characterSheets ? `<p class="text-xs text-slate-400">📎 Attach Refs: <span class="text-slate-200">${sc.characterSheets}</span></p>` : ''}
         <pre class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 rounded-lg p-2.5 max-h-28 overflow-y-auto whitespace-pre-wrap">${promptText.replace(/</g, '&lt;')}</pre>
         <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" id="queue-copy-only-btn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs cursor-pointer">
+            📋 Copy Only
+          </button>
           <button type="button" id="queue-copy-open-btn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
             📋 Copy Prompt & Open Google Flow ↗
           </button>
@@ -1720,6 +1764,10 @@
         </div>
       `;
 
+      document.getElementById('queue-copy-only-btn')?.addEventListener('click', () => {
+        copyText(promptText);
+        showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!` : `Scene ${num} prompt copied!`);
+      });
       document.getElementById('queue-copy-open-btn')?.addEventListener('click', () => {
         copyText(promptText);
         showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു! Flow തുറക്കുന്നു...` : `Scene ${num} prompt copied! Opening Google Flow...`);
