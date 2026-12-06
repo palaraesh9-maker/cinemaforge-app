@@ -209,7 +209,7 @@ function formatSceneFlow(sc, idx) {
       `IMAGE PROMPT: ${sc.imagePrompt || ''}`,
       `VIDEO PROMPT: ${sc.videoPrompt || ''}`,
       sc.sfx ? `SFX: ${sc.sfx}` : '',
-      'BGM: Epic cinematic bass drop.'
+      `BGM: ${sc.bgmCue || 'Epic cinematic bass drop.'}`
     ].filter(Boolean).join('\n');
   }
   return [
@@ -222,14 +222,15 @@ function formatSceneFlow(sc, idx) {
     `NEGATIVE PROMPT:\n${neg}`,
     sc.vfx ? `VFX:\n${sc.vfx}` : '',
     sc.dialogue ? `DIALOGUE / NARRATION:\n${sc.dialogue}` : '',
-    sc.sfx ? `SFX:\n${sc.sfx}` : ''
+    sc.sfx ? `SFX:\n${sc.sfx}` : '',
+    `BGM / AUDIO SCORE:\n${sc.bgmCue || 'Subtle cinematic atmospheric underscore matching the scene emotion (no singing).'}`
   ].filter(Boolean).join('\n\n');
 }
 
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'v10-stepwise',
+    version: 'v12-pro',
     hasYoutubeKey: Boolean(process.env.YOUTUBE_API_KEY),
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
     hasOpenRouterKey: Boolean(process.env.OPENROUTER_API_KEY)
@@ -269,7 +270,7 @@ app.post('/api/generate-movie', async (req, res) => {
         ? `Today's top YouTube trends by views: ${liveTrendsList.slice(0, 6).map((t) => `"${t.title}" (${t.views} views)`).join('; ')}. Pick the ONE trend with highest YouTube storytelling & fast-monetization potential (avoiding copyrighted news/defamation, making a 100% original dramatic thriller/emotional story).`
         : `Pick a viral 2026 YouTube storytelling theme ideal for fast monetization.`;
 
-    const promptPart1 = `You are a professional Hollywood & Malayalam Google Flow film director.
+    const promptPart1 = `You are an Academy-Award-winning Hollywood feature-film director and screenwriter crafting a 100% theatrical Hollywood-grade movie (whether dialogue is in Malayalam or English): gripping 3-act screenwriting, realistic human flaws & emotional depth, ARRI Alexa 65 anamorphic cinematography, and theatrical sound design.
 ${trendContext}
 Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyrics, and YouTube SEO for a 40-52 scene (5-7 min) theater-style short movie (NO scenes array needed yet).
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
@@ -343,13 +344,14 @@ EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
 Follow ALL strict rules:
-- Dynamic mid-action poses in IMAGE PROMPT for action scenes.
+- 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
-- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion".
+- Include specific background score in bgmCue (instruments, mood, tempo; use "Silent audio — no BGM" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
+- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion".
 Return ONLY valid JSON:
 {
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string"}]
+  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
     const part2 = await callAI(promptPart2, language);
@@ -461,12 +463,12 @@ app.post('/api/extend-movie', async (req, res) => {
     const charSummary = crew.map((c) => `${c.name} (${c.role}): ${c.wardrobe || ''}`).join(' | ');
     const lastScene = scenes[scenes.length - 1]?.title || 'Previous Scene';
 
-    const prompt = `Extend the movie "${projectTitle}" (Logline: ${projectLogline}) with 10 MORE 8-second Google Flow scenes (${startNum} to ${startNum + 9}) right after "${lastScene}".
+    const prompt = `Extend the 100% Hollywood-grade feature film "${projectTitle}" (ARRI Alexa 65 anamorphic look, motivated lighting, realistic acting & theatrical score) (Logline: ${projectLogline}) with 10 MORE 8-second Google Flow scenes (${startNum} to ${startNum + 9}) right after "${lastScene}".
 Keep EXACT characters: ${charSummary}.
-Spoken dialogue MUST be in ${targetLang} (max 12-16 words in double quotes "..."). Keep IMAGE PROMPT, VIDEO PROMPT, negativePrompt, lightingPalette, VFX, SFX in English, 100% Google Flow policy-safe (fictional characters, zero rotation/orbit, strict clean dialogue start/end with zero filler humming, natural 8-second motion).
+Spoken dialogue MUST be in ${targetLang} (max 12-16 words in double quotes "..."). Include specific background score in bgmCue (instruments, mood, tempo) and ambient sound in sfx. Keep IMAGE PROMPT, VIDEO PROMPT, negativePrompt, lightingPalette, VFX, SFX, bgmCue in English, 100% Google Flow policy-safe (fictional characters, zero rotation/orbit, strict clean dialogue start/end with zero filler humming, natural 8-second motion).
 Return ONLY valid JSON:
 {
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string"}]
+  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
     const result = await callAI(prompt, language);
     const added = (result.scenes || []).map((sc, idx) => ({
@@ -519,7 +521,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
   if (!db.youtubeTokens?.access_token) {
     return res.status(401).json({ error: 'Please connect your YouTube channel first.' });
   }
-  const { title, description, tags, publishAt, videoUrl } = req.body || {};
+  const { title, description, tags, publishAt, videoUrl, thumbUrl } = req.body || {};
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
   try {
     const vidRes = await fetch(videoUrl);
@@ -535,6 +537,8 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
       },
       status: {
         privacyStatus: 'private',
+        selfDeclaredMadeForKids: false,
+        containsSyntheticMedia: true,
         ...(publishAt ? { publishAt: new Date(publishAt).toISOString() } : {})
       }
     };
@@ -561,13 +565,28 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
     });
     const upData = await upRes.json();
     if (!upRes.ok) return res.status(502).json({ error: upData.error?.message || 'YouTube upload failed' });
-    res.json({ status: 'uploaded', videoId: upData.id, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
+    let thumbUploaded = false;
+    if (thumbUrl) {
+      try {
+        const thRes = await fetch(thumbUrl);
+        if (thRes.ok) {
+          const thBuf = Buffer.from(await thRes.arrayBuffer());
+          const thUp = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${upData.id}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${db.youtubeTokens.access_token}`, 'Content-Type': 'image/png' },
+            body: thBuf
+          });
+          thumbUploaded = thUp.ok;
+        }
+      } catch (e) {}
+    }
+    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, aiLabelSet: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 60 }, { name: 'song', maxCount: 1 }]), async (req, res) => {
+app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 60 }, { name: 'song', maxCount: 1 }, { name: 'bgm', maxCount: 1 }]), async (req, res) => {
   const ghToken = process.env.GITHUB_TOKEN;
   const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
   if (!ghToken) return res.status(400).json({ error: 'GITHUB_TOKEN is not set in Render Environment.' });
@@ -606,6 +625,10 @@ app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 60 }, {
     if (songFiles.length > 0) {
       await pushFile('song.mp3', songFiles[0].buffer);
     }
+    const bgmFiles = req.files?.bgm || [];
+    if (bgmFiles.length > 0) {
+      await pushFile('bgm.mp3', bgmFiles[0].buffer);
+    }
     res.json({ status: 'uploaded', count: uploaded.length, files: uploaded });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -626,6 +649,41 @@ app.get('/api/uploaded-assets', async (req, res) => {
     res.json({ clips, hasSong: songRes.ok });
   } catch (err) {
     res.json({ clips: [], hasSong: false });
+  }
+});
+
+
+app.get('/api/ref-images', async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  if (!ghToken) return res.json({ images: [] });
+  const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
+  try {
+    const r = await fetch(`https://api.github.com/repos/${ghRepo}/contents/ref_images`, { headers });
+    const j = r.ok ? await r.json() : [];
+    const images = Array.isArray(j) ? j.map((f) => ({ name: f.name, url: `/api/ref-image/${encodeURIComponent(f.name)}` })) : [];
+    res.json({ images });
+  } catch (e) {
+    res.json({ images: [] });
+  }
+});
+
+app.get('/api/ref-image/:name', async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  const safeName = String(req.params.name || '').replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!ghToken || !safeName) return res.status(404).end();
+  try {
+    const r = await fetch(`https://api.github.com/repos/${ghRepo}/contents/ref_images/${safeName}`, {
+      headers: { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'CinemaForge-App' }
+    });
+    if (!r.ok) return res.status(404).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(buf);
+  } catch (e) {
+    res.status(500).end();
   }
 });
 
