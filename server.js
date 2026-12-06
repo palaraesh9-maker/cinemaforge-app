@@ -73,10 +73,10 @@ async function getLiveOpenRouterFreeModels() {
     const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(8000) });
     const j = await r.json();
     const list = (j.data || [])
-      .filter((m) => String(m.pricing?.prompt) === '0' && String(m.pricing?.completion) === '0' && !/r1|think|reasoning/i.test(m.id))
+      .filter((m) => String(m.pricing?.prompt) === '0' && String(m.pricing?.completion) === '0' && !/r1|think|reasoning|stealth|tinsel/i.test(m.id))
       .map((m) => m.id);
     const preferred = list.filter((id) => /gemma|llama|qwen|mistral|gpt-oss/i.test(id));
-    cachedFreeModels = [...new Set([...preferred, 'openrouter/free', ...list])].slice(0, 6);
+    cachedFreeModels = [...new Set(['openrouter/free', ...preferred, ...list])].slice(0, 4);
     cachedFreeAt = Date.now();
     return lastWorkingOpenRouterModel
       ? [lastWorkingOpenRouterModel, ...cachedFreeModels.filter((m) => m !== lastWorkingOpenRouterModel)]
@@ -87,11 +87,91 @@ async function getLiveOpenRouterFreeModels() {
 }
 
 async function callAI(prompt, language) {
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const hfToken = process.env.HF_TOKEN;
   const groqKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
   const errors = [];
 
+  // 1. Hugging Face Router (if HF_TOKEN is set - fast 2-5s)
+  if (hfToken) {
+    for (const hfMod of ['openai/gpt-oss-120b:fastest', 'Qwen/Qwen2.5-72B-Instruct:fastest']) {
+      try {
+        const response = await fetch('https://router.huggingface.co/v1/chat/completions', {
+          method: 'POST',
+          signal: AbortSignal.timeout(25000),
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${hfToken}` },
+          body: JSON.stringify({ model: hfMod, messages: [{ role: 'user', content: prompt }], max_tokens: 2200 })
+        });
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content;
+        if (response.ok && content && content.trim()) return extractJson(content);
+        errors.push(`HF(${hfMod}): ${data.error?.message || response.status}`);
+      } catch (err) {
+        errors.push(`HF(${hfMod}): ${err.message}`);
+      }
+    }
+  }
+
+  // 2. Groq (if GROQ_API_KEY is set)
+  if (groqKey) {
+    for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
+      try {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          signal: AbortSignal.timeout(20000),
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+          body: JSON.stringify({
+            model: gModel,
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 2200,
+            response_format: { type: 'json_object' }
+          })
+        });
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content;
+        if (response.ok && content && content.trim()) return extractJson(content);
+        errors.push(`Groq(${gModel}): ${data.error?.message || response.status}`);
+      } catch (err) {
+        errors.push(`Groq(${gModel}): ${err.message}`);
+      }
+    }
+  }
+
+  // 3. OpenRouter (openrouter/free first with full 55s timeout)
+  if (openRouterKey) {
+    const modelsToTry = await getLiveOpenRouterFreeModels();
+    for (const modelId of modelsToTry) {
+      try {
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          signal: AbortSignal.timeout(55000),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
+            'X-Title': 'CinemaForge Studio'
+          },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 2200
+          })
+        });
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content;
+        if (response.ok && content && content.trim()) {
+          lastWorkingOpenRouterModel = modelId;
+          return extractJson(content);
+        }
+        errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
+      } catch (fetchErr) {
+        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (55s)' : fetchErr.message}`);
+      }
+    }
+  }
+
+  // 4. Gemini fallback (if region supports it)
   if (geminiKey && !geminiBlocked) {
     for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
       try {
@@ -116,62 +196,6 @@ async function callAI(prompt, language) {
         }
       } catch (err) {
         errors.push(`Gemini(${gMod}): ${err.message}`);
-      }
-    }
-  }
-
-  if (groqKey) {
-    for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
-      try {
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          signal: AbortSignal.timeout(20000),
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-          body: JSON.stringify({
-            model: gModel,
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 2500,
-            response_format: { type: 'json_object' }
-          })
-        });
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (response.ok && content && content.trim()) return extractJson(content);
-        errors.push(`Groq(${gModel}): ${data.error?.message || response.status}`);
-      } catch (err) {
-        errors.push(`Groq(${gModel}): ${err.message}`);
-      }
-    }
-  }
-
-  if (openRouterKey) {
-    const modelsToTry = await getLiveOpenRouterFreeModels();
-    for (const modelId of modelsToTry) {
-      try {
-        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          signal: AbortSignal.timeout(22000),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${openRouterKey}`,
-            'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
-            'X-Title': 'CinemaForge Studio'
-          },
-          body: JSON.stringify({
-            model: modelId,
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 2500
-          })
-        });
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (response.ok && content && content.trim()) {
-          lastWorkingOpenRouterModel = modelId;
-          return extractJson(content);
-        }
-        errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
-      } catch (fetchErr) {
-        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (22s)' : fetchErr.message}`);
       }
     }
   }
