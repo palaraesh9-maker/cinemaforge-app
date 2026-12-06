@@ -64,13 +64,14 @@
       </div>
     </section>
 
-    <!-- 5-Stage Tabs -->
+    <!-- 6-Step Forward-Only Wizard Navigation -->
     <nav class="flex flex-wrap gap-2 mt-5 pb-4 border-b border-slate-800" aria-label="Production Stages">
-      <button type="button" data-tab="development" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">1. Development & Trends</button>
-      <button type="button" data-tab="preprod" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">2. Pre-Production & Songs</button>
-      <button type="button" data-tab="production" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">3. Production & Clips</button>
-      <button type="button" data-tab="postprod" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">4. Post-Production</button>
-      <button type="button" data-tab="distribution" class="stage-tab px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer">5. YouTube & Monetization</button>
+      <button type="button" data-tab="development" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">1. കഥ & സീൻ</button>
+      <button type="button" data-tab="preprod" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">2. പാട്ട് & കാസ്റ്റ്</button>
+      <button type="button" data-tab="refimages" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">3. റഫറൻസ് ഇമേജുകൾ</button>
+      <button type="button" data-tab="production" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">4. Flow ക്ലിപ്പുകൾ</button>
+      <button type="button" data-tab="postprod" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">5. 4K സിനിമ Render</button>
+      <button type="button" data-tab="distribution" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">6. YouTube</button>
     </nav>
 
     <!-- TAB 1: DEVELOPMENT & TRENDING TOPICS -->
@@ -192,13 +193,37 @@
         <div id="song-list" class="space-y-2.5"></div>
       </div>
       <div class="flex justify-end">
-        <button type="button" onclick="state.activeTab='production';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
-          ▶ Continue → Tab 3: Production & Flow Clips
+        <button type="button" onclick="state.activeTab='refimages';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+          ▶ Continue → Step 3: റഫറൻസ് ഇമേജുകൾ ഉണ്ടാക്കുക
         </button>
       </div>
     </section>
 
-    <!-- TAB 3: PRODUCTION & CLIPS (Includes Step 1 Scene Board) -->
+        <!-- STEP 3: NUMBERED REFERENCE IMAGES (BEFORE FLOW CLIPS) -->
+    <section id="tab-refimages" class="tab-panel mt-6 space-y-6 hidden">
+      <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold text-amber-300">🖼️ Step 3: നമ്പർ ഇട്ട റഫറൻസ് ഇമേജുകൾ ഉണ്ടാക്കുക</h2>
+          <p class="text-xs text-slate-400 mt-1">Google Flow ക്ലിപ്പുകൾ ഉണ്ടാക്കുന്നതിന് മുമ്പ് ക്യാരക്ടർ ഷീറ്റുകളും (00A) സീൻ ഇമേജുകളും (01–52) ഇവിടെ നിന്ന് ഒറ്റയടിക്ക് ഡൗൺലോഡ് ചെയ്യാം.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="gen-refs-btn" class="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+            🖼️ Generate Reference Images (.zip)
+          </button>
+          <button type="button" id="check-refs-btn" class="px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
+            🔄 Check Images Status
+          </button>
+        </div>
+        <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" onclick="state.activeTab='production';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+          ▶ Continue → Step 4: Flow ക്ലിപ്പുകൾ ഉണ്ടാക്കുക
+        </button>
+      </div>
+    </section>
+
+<!-- TAB 3: PRODUCTION & CLIPS (Includes Step 1 Scene Board) -->
     <section id="tab-production" class="tab-panel mt-6">
       <!-- Step 3: A-to-Z Auto-Validator -->
       <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 mb-6 space-y-3">
@@ -337,7 +362,7 @@
           <h2 class="text-base font-semibold text-sky-300">📤 Upload Google Flow Clips (.mp4) & Song (.mp3)</h2>
           <p class="text-xs text-slate-400 mt-0.5">Name clips as 01_clip.mp4, 02_clip.mp4... We auto-clean start/end hums and sync song.mp3 onto song scenes.</p>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label for="upload-clips-input" class="block text-xs text-slate-400 mb-1">Google Flow Clips (.mp4)</label>
             <input id="upload-clips-input" type="file" accept="video/mp4" multiple class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
@@ -345,6 +370,10 @@
           <div>
             <label for="upload-song-input" class="block text-xs text-slate-400 mb-1">Movie Song Audio (.mp3)</label>
             <input id="upload-song-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
+          </div>
+          <div>
+            <label for="upload-bgm-input" class="block text-xs text-slate-400 mb-1">Background Score BGM (.mp3, Optional)</label>
+            <input id="upload-bgm-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -370,6 +399,10 @@
             <label class="inline-flex items-center gap-2 cursor-pointer">
               <input id="opt-burn-captions" type="checkbox" class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
               <span>💬 Burn Malayalam/English Subtitles (.srt) into 4K Video</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="opt-film-grade" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
+              <span>🎨 Theater Color Grade (Contrast & Warmth)</span>
             </label>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -421,6 +454,7 @@
           <button type="button" onclick="copyText(state.ytTags);showToast('Tags Copied!');" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📋 Copy Tags</button>
           <button type="button" onclick="copyText(state.ytThumb);showToast('Thumbnail Prompt Copied!');" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-xs font-semibold cursor-pointer">📋 Copy Thumbnail Prompt</button>
           <button type="button" onclick="copyText(state.ytTitle + '\n\n' + state.projectLogline + '\n\nTags: ' + state.ytTags);showToast('Full YouTube Pack Copied!');" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">📋 Copy Full YouTube Pack</button>
+          <button type="button" id="copy-yt-chapters-btn" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">⏱️ Copy YouTube Chapters (00:00)</button>
         </div>
       </div>
 
@@ -495,13 +529,7 @@
         previewBtn: 'Theater Preview',
         exportBtn: 'Export Script',
         runtimeLabel: 'Target Movie Runtime (5:00 – 7:00 min for YouTube)',
-        tabs: [
-          '1. Development & Trends',
-          '2. Pre-Production & Songs',
-          '3. Production & Clips',
-          '4. Post-Production',
-          '5. YouTube & Monetization'
-        ],
+        tabs: ['1. കഥ & സീൻ', '2. പാട്ട് & കാസ്റ്റ്', '3. റഫറൻസ് ഇമേജുകൾ', '4. Flow ക്ലിപ്പുകൾ', '5. 4K സിനിമ Render', '6. YouTube'],
         trendHeading: 'High-Retention YouTube Movie Blueprints (5–7 Min)',
         trendSub: 'Pick a trending format to load a complete 5–7 minute theater-style scene & song plan.',
         storyHeading: 'Story & Screenplay Details',
@@ -540,13 +568,7 @@
         previewBtn: 'തിയേറ്റർ പ്രിവ്യൂ',
         exportBtn: 'സ്ക്രിപ്റ്റ് സേവ് ചെയ്യുക',
         runtimeLabel: 'ലക്ഷ്യമിടുന്ന സിനിമ ദൈർഘ്യം (യൂട്യൂബിന് 5:00 – 7:00 മിനിറ്റ്)',
-        tabs: [
-          '1. കഥയും ട്രെൻഡിംഗും',
-          '2. പ്രീ-പ്രൊഡക്ഷനും പാട്ടുകളും',
-          '3. ചിത്രീകരണവും ക്ലിപ്പുകളും',
-          '4. പോസ്റ്റ്-പ്രൊഡക്ഷൻ',
-          '5. യൂട്യൂബ് & വരുമാനം'
-        ],
+        tabs: ['1. Story & Scenes', '2. Song & Cast', '3. Reference Images', '4. Flow Clips', '5. 4K Render', '6. YouTube'],
         trendHeading: 'യൂട്യൂബിൽ കൂടുതൽ ശ്രദ്ധിക്കപ്പെടുന്ന 5–7 മിനിറ്റ് സിനിമാ ടെംപ്ലേറ്റുകൾ',
         trendSub: 'ഒരു ട്രെൻഡിംഗ് വിഷയം തിരഞ്ഞെടുത്താൽ മുഴുവൻ സീനുകളും പാട്ടും തനിയെ ലോഡ് ആകും.',
         storyHeading: 'കഥയും തിരക്കഥയും',
@@ -1556,6 +1578,7 @@
             continuityBible: state.continuityBible || {},
             trimFlash: Boolean(document.getElementById('opt-trim-flash')?.checked),
             burnCaptions: Boolean(document.getElementById('opt-burn-captions')?.checked),
+            filmGrade: Boolean(document.getElementById('opt-film-grade')?.checked),
             scenes: state.scenes,
             songs: state.songs,
             youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
@@ -1622,7 +1645,8 @@
         const statusRes = await fetch('/api/render-status');
         const statusData = await statusRes.json();
         const mp4 = (statusData.assets || []).find((a) => a.name.endsWith('.mp4'));
-        if (!mp4) throw new Error('Render the 4K movie in Tab 4 first!');
+        const thumb = (statusData.assets || []).find((a) => a.name.toLowerCase().includes('thumbnail'));
+        if (!mp4) throw new Error('Render the 4K movie in Step 5 first!');
         const res = await fetch('/api/youtube/schedule-upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1631,7 +1655,8 @@
             description: state.projectLogline,
             tags: state.ytTags,
             publishAt: document.getElementById('yt-schedule-time').value,
-            videoUrl: mp4.url
+            videoUrl: mp4.url,
+            thumbUrl: thumb ? thumb.url : ''
           })
         });
         const data = await res.json();
@@ -1646,13 +1671,15 @@
       const clipsInput = document.getElementById('upload-clips-input');
       const songInput = document.getElementById('upload-song-input');
       const st = document.getElementById('upload-assets-status');
-      if (clipsInput.files.length === 0 && songInput.files.length === 0) {
+      if (clipsInput.files.length === 0 && songInput.files.length === 0 && (!document.getElementById('upload-bgm-input')?.files.length)) {
         st.innerHTML = '<span class="text-amber-300">Select .mp4 clips or song.mp3 first!</span>';
         return;
       }
       const fd = new FormData();
       for (const f of clipsInput.files) fd.append('clips', f);
       if (songInput.files[0]) fd.append('song', songInput.files[0]);
+      const bgmInput = document.getElementById('upload-bgm-input');
+      if (bgmInput?.files[0]) fd.append('bgm', bgmInput.files[0]);
       st.innerHTML = '<span class="text-amber-300">Uploading to GitHub studio...</span>';
       try {
         const res = await fetch('/api/upload-assets', { method: 'POST', body: fd });
@@ -1749,10 +1776,24 @@
           </div>
         </div>
         ${sc.characterSheets ? `<p class="text-xs text-slate-400">📎 Attach Refs: <span class="text-slate-200">${sc.characterSheets}</span></p>` : ''}
+        <div id="queue-ref-preview" class="flex flex-wrap items-center gap-3 bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+          <img src="/api/ref-image/${num}_ref.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" alt="Scene ${num} Ref" class="w-28 h-16 object-cover rounded border border-slate-700" />
+          <span class="hidden text-[11px] text-slate-400">🖼️ Step 3-ൽ Reference Images ഉണ്ടാക്കിയാൽ ഇവിടെ സീൻ ${num}-ന്റെ ചിത്രം നേരിട്ട് കാണാം.</span>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/api/ref-image/${num}_ref.png" download="${num}_ref.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[11px] font-semibold">⬇ Save Scene ${num} Ref</a>
+            <a href="/api/ref-image/00A_Char_01.png" download="00A_Char_01.png" class="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-[11px] font-semibold">⬇ Save Char Sheet</a>
+          </div>
+        </div>
         <pre class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 rounded-lg p-2.5 max-h-28 overflow-y-auto whitespace-pre-wrap">${promptText.replace(/</g, '&lt;')}</pre>
         <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" id="queue-copy-only-btn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs cursor-pointer">
-            📋 Copy Only
+          <button type="button" id="queue-copy-img-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs cursor-pointer">
+            📋 Image Prompt
+          </button>
+          <button type="button" id="queue-copy-vid-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold text-xs cursor-pointer">
+            📋 Video + Dialogue
+          </button>
+          <button type="button" id="queue-copy-only-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs cursor-pointer">
+            📋 Full Prompt
           </button>
           <button type="button" id="queue-copy-open-btn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
             📋 Copy Prompt & Open Google Flow ↗
@@ -1764,6 +1805,15 @@
         </div>
       `;
 
+      document.getElementById('queue-copy-img-btn')?.addEventListener('click', () => {
+        copyText(sc.imagePrompt || sc.title || '');
+        showToast(state.lang === 'ml' ? `സീൻ ${num} IMAGE പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!` : `Scene ${num} Image Prompt copied!`);
+      });
+      document.getElementById('queue-copy-vid-btn')?.addEventListener('click', () => {
+        const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', 'BGM: ' + (sc.bgmCue || 'Subtle cinematic atmospheric underscore matching the scene emotion.'), sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
+        copyText(vidTxt);
+        showToast(state.lang === 'ml' ? `സീൻ ${num} VIDEO പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!` : `Scene ${num} Video Prompt copied!`);
+      });
       document.getElementById('queue-copy-only-btn')?.addEventListener('click', () => {
         copyText(promptText);
         showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!` : `Scene ${num} prompt copied!`);
@@ -1854,6 +1904,65 @@
       renderFlowQueue();
     };
     renderFlowQueue();
+
+
+    document.getElementById('gen-refs-btn')?.addEventListener('click', async () => {
+      const box = document.getElementById('refs-status-box');
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-amber-300">⏳ റഫറൻസ് ഇമേജുകൾ തയ്യാറാക്കുന്നു (2–4 മിനിറ്റ് എടുക്കും)...</p>';
+      try {
+        const res = await fetch('/api/render-movie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            language: state.lang,
+            projectTitle: state.projectTitle,
+            projectGenre: state.projectGenre,
+            continuityBible: state.continuityBible || {},
+            scenes: state.scenes,
+            songs: state.songs,
+            youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to start');
+        box.innerHTML = `<p class="text-emerald-300 font-semibold">✅ റഫറൻസ് ഇമേജുകൾ നിർമ്മാണം തുടങ്ങി! 2–4 മിനിറ്റിനു ശേഷം Check Images Status അമർത്തുക.</p>`;
+      } catch (err) {
+        box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+      }
+    });
+
+    document.getElementById('check-refs-btn')?.addEventListener('click', async () => {
+      const box = document.getElementById('refs-status-box');
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-amber-300">Checking status...</p>';
+      try {
+        const res = await fetch('/api/render-status');
+        const data = await res.json();
+        const refZip = (data.assets || []).find((a) => a.name.includes('Reference_Images'));
+        box.innerHTML = `
+          <p>Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}</p>
+          ${refZip ? `<a href="${refZip.url}" target="_blank" class="inline-block px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold mt-2">⬇ Download ${refZip.name}</a>` : '<p class="text-slate-400">ഇതുവരെ പൂർത്തിയായിട്ടില്ല—അല്പസമയത്തിന് ശേഷം വീണ്ടും അമർത്തുക.</p>'}
+        `;
+      } catch (err) {
+        box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+      }
+    });
+
+
+    document.getElementById('copy-yt-chapters-btn')?.addEventListener('click', () => {
+      let tSec = 0;
+      const chapters = (state.scenes || []).filter((_, i) => i === 0 || i % 5 === 0 || i === state.scenes.length - 1).map((sc) => {
+        const idx = state.scenes.indexOf(sc);
+        let cur = 0;
+        for (let k = 0; k < idx; k++) cur += Number(state.scenes[k].duration || 8);
+        const mm = String(Math.floor(cur / 60)).padStart(2, '0');
+        const ss = String(cur % 60).padStart(2, '0');
+        return `${mm}:${ss} ${sc.title || 'Scene ' + (idx + 1)}`;
+      }).join('\n');
+      copyText(chapters);
+      showToast(state.lang === 'ml' ? 'YouTube ചാപ്റ്ററുകൾ കോപ്പി ചെയ്തു!' : 'YouTube Chapters copied!');
+    });
 
   </script>
 </body>
