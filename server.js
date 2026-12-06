@@ -172,12 +172,12 @@ async function callAI(prompt, language) {
 
   // 4. Gemini fallback (if region supports it)
   if (geminiKey) {
-    for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash']) {
+    for (const gMod of ['gemini-3.5-flash-lite']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
         const response = await fetch(url, {
           method: 'POST',
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(90000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
