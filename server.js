@@ -61,7 +61,6 @@ function extractJson(text) {
 let cachedFreeModels = [];
 let cachedFreeAt = 0;
 let lastWorkingOpenRouterModel = null;
-let geminiBlocked = false;
 
 async function getLiveOpenRouterFreeModels() {
   if (cachedFreeModels.length > 0 && Date.now() - cachedFreeAt < 600000) {
@@ -172,8 +171,8 @@ async function callAI(prompt, language) {
   }
 
   // 4. Gemini fallback (if region supports it)
-  if (geminiKey && !geminiBlocked) {
-    for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
+  if (geminiKey) {
+    for (const gMod of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
         const response = await fetch(url, {
@@ -190,10 +189,7 @@ async function callAI(prompt, language) {
         if (response.ok && text) return extractJson(text);
         const msg = data.error?.message || String(response.status);
         errors.push(`Gemini(${gMod}): ${msg}`);
-        if (/location is not supported|no longer available/i.test(msg)) {
-          geminiBlocked = true;
-          break;
-        }
+        if (/location is not supported/i.test(msg)) break;
       } catch (err) {
         errors.push(`Gemini(${gMod}): ${err.message}`);
       }
@@ -235,6 +231,7 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     version: 'v10-stepwise',
     hasYoutubeKey: Boolean(process.env.YOUTUBE_API_KEY),
+    hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
     hasOpenRouterKey: Boolean(process.env.OPENROUTER_API_KEY)
   });
 });
