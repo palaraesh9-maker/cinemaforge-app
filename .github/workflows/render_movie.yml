@@ -1,4 +1,4 @@
-name: Render CinemaForge Movie
+name: Render CinemaForge 4K Movie
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
       - name: Install FFmpeg and Malayalam Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig fonts-lohit-mlym
+          sudo apt-get install -y ffmpeg fontconfig fonts-noto-core fonts-noto-extra fonts-lohit-mlym
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,26 +32,44 @@ jobs:
         run: |
           pip install edge-tts requests pillow
 
-      - name: Render Clips, Full Movie & Thumbnail
+      - name: Render Numbered Reference Images, Clips, Subtitles & 4K Movie
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
         run: |
           python3 scripts/render_movie.py
 
-      - name: Upload Movie & Clips Artifact
+
+      - name: Publish Numbered Ref Images for In-App Queue Preview
+        run: |
+          mkdir -p ref_images
+          cp output/reference_images/*.png ref_images/ || true
+          git config user.name "CinemaForge Bot"
+          git config user.email "bot@cinemaforge.app"
+          git add ref_images
+          git commit -m "Update numbered ref_images" || true
+          git push || true
+
+      - name: Upload 4K Movie, Subtitles, Reference Images & Clips
         uses: actions/upload-artifact@v4
         with:
-          name: cinemaforge-movie-${{ github.run_number }}
+          name: cinemaforge-4k-${{ github.run_number }}
           path: |
-            output/Full_Movie_Final.mp4
+            output/Full_Movie_4K.mp4
+            output/Full_Movie_Subtitles.srt
             output/Thumbnail.png
             output/clips.zip
+            output/Reference_Images_Numbered.zip
           retention-days: 7
 
       - name: Create GitHub Release for 1-Tap Download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: movie-${{ github.run_number }}
-          name: "Movie Release #${{ github.run_number }}"
+          tag_name: movie-4k-${{ github.run_number }}
+          name: "4K Movie Release #${{ github.run_number }}"
           files: |
-            output/Full_Movie_Final.mp4
+            output/Full_Movie_4K.mp4
+            output/Full_Movie_Subtitles.srt
             output/Thumbnail.png
             output/clips.zip
+            output/Reference_Images_Numbered.zip
