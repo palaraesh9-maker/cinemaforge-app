@@ -275,7 +275,7 @@ Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyr
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
 2. Locations & Props: 2-3 key locations & props with refPrompt.
-3. Songs: 1 fitting song with full original lyrics for Scenes 14-18 Montage.
+3. Songs: 1 fitting song with full original lyrics (structured with [Verse 1], [Chorus] tags) AND an English musicStylePrompt (Genre, Mood, exact Tempo BPM, Instruments, Vocal Style, no mismatched beats) tailored to the film.
 
 Return ONLY valid JSON:
 {
@@ -288,7 +288,7 @@ Return ONLY valid JSON:
     "locations": [{"name": "string", "visualStyle": "string", "refPrompt": "string"}],
     "props": [{"name": "string", "refPrompt": "string"}]
   },
-  "songs": [{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "lyrics": "string"}],
+  "songs": [{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "musicStylePrompt": "string", "lyrics": "string"}],
   "youtube": {"title": "string", "tags": "string", "thumbnailConcept": "string"}
 }`;
 
