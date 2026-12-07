@@ -26,6 +26,23 @@ bible = job.get('continuityBible', {})
 trim_flash = bool(job.get('trimFlash', False))
 burn_captions = bool(job.get('burnCaptions', False))
 film_grade = bool(job.get('filmGrade', True))
+images_only = bool(job.get('imagesOnly', False))
+batch_start = max(1, int(job.get('batchStart', 1)))
+batch_end = min(len(scenes), int(job.get('batchEnd', len(scenes) or 52)))
+
+char_locks = []
+for ch in bible.get('characters', []):
+    cname = str(ch.get('name', '')).strip()
+    cdesc = f"{ch.get('appearance', '')}, {ch.get('outfit', '')}".strip(', ')
+    if cname and cdesc:
+        char_locks.append((cname.lower(), f"{cname} ({cdesc})"))
+
+def apply_continuity_lock(prompt_text):
+    low = (prompt_text or '').lower()
+    matched = [desc for cname, desc in char_locks if cname in low]
+    if matched:
+        return f"{prompt_text}. STRICT CHARACTER CONTINUITY: {'; '.join(matched)}"
+    return prompt_text
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
 POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
 
@@ -71,43 +88,60 @@ def make_title_card(filename, heading, subheading=''):
         draw.text((960, 580), subheading[:75], fill=(226, 232, 240), font=f_small, anchor='mm')
     img.save(filename)
 
+HF_MODELS = [
+    'black-forest-labs/FLUX.1-schnell',
+    'stabilityai/stable-diffusion-xl-base-1.0'
+]
+
 def fetch_scene_image(prompt, filename, seed, fallback_title):
     clean_prompt = f"{prompt}, cinematic 16:9 film still, photorealistic, natural realistic framing without watermarks"
     if HF_TOKEN:
-        try:
-            hf_res = requests.post(
-                'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
-                headers={'Authorization': f'Bearer {HF_TOKEN}'},
-                json={'inputs': clean_prompt},
-                timeout=60
-            )
-            if hf_res.status_code == 200 and hf_res.headers.get('content-type', '').startswith('image/'):
-                with open(filename, 'wb') as f:
-                    f.write(hf_res.content)
-                return
-        except Exception as e:
-            print('HF fallback:', e)
+        for hf_model in HF_MODELS:
+            for hf_try in range(2):
+                try:
+                    hf_res = requests.post(
+                        f'https://router.huggingface.co/hf-inference/models/{hf_model}',
+                        headers={'Authorization': f'Bearer {HF_TOKEN}'},
+                        json={'inputs': clean_prompt[:450]},
+                        timeout=75
+                    )
+                    if hf_res.status_code == 200 and hf_res.headers.get('content-type', '').startswith('image/') and len(hf_res.content) > 8000:
+                        with open(filename, 'wb') as f:
+                            f.write(hf_res.content)
+                        time.sleep(1.5)
+                        return
+                    print(f'HF {hf_model} status={hf_res.status_code}')
+                    if hf_res.status_code in (429, 503):
+                        time.sleep(8)
+                    else:
+                        break
+                except Exception as e:
+                    print(f'HF {hf_model} err:', e)
+                    time.sleep(3)
 
     encoded = urllib.parse.quote(clean_prompt[:320])
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     if POLLINATIONS_KEY:
         headers['Authorization'] = f'Bearer {POLLINATIONS_KEY}'
-    for attempt in range(3):
+    models_to_try = ['flux', 'flux', 'turbo', 'flux', 'turbo']
+    for attempt, p_model in enumerate(models_to_try):
         url = (
-            f"https://gen.pollinations.ai/image/{encoded}?model=flux&width=1920&height=1080&seed={seed + attempt}"
+            f"https://gen.pollinations.ai/image/{encoded}?model={p_model}&width=1280&height=720&seed={seed + attempt}"
             if POLLINATIONS_KEY
-            else f"https://image.pollinations.ai/prompt/{encoded}?width=1920&height=1080&nologo=true&model=flux&seed={seed + attempt}"
+            else f"https://image.pollinations.ai/prompt/{encoded}?width=1280&height=720&nologo=true&model={p_model}&seed={seed + attempt}"
         )
         try:
-            r = requests.get(url, headers=headers, timeout=60)
+            r = requests.get(url, headers=headers, timeout=75)
             ctype = r.headers.get('content-type', '')
             if r.status_code == 200 and 'image' in ctype and len(r.content) > 8000:
                 with open(filename, 'wb') as f:
                     f.write(r.content)
+                time.sleep(3.5)
                 return
+            print(f'Pollinations {p_model} attempt {attempt+1} status={r.status_code}')
         except Exception as e:
-            print(f'Pollinations attempt {attempt+1}:', e)
-        time.sleep(2)
+            print(f'Pollinations {p_model} attempt {attempt+1}:', e)
+        time.sleep(5 + attempt * 3)
 
     make_title_card(filename, fallback_title, prompt[:60])
 
@@ -146,27 +180,59 @@ def fmt_srt_time(sec):
     h = int(sec) // 3600
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
+import shutil
+if os.path.isdir('ref_images'):
+    for fn in os.listdir('ref_images'):
+        if fn.lower().endswith('.png'):
+            shutil.copy2(os.path.join('ref_images', fn), os.path.join('output/reference_images', fn))
+
 ref_files = []
 clip_files = []
 
-# Generate Continuity Bible Reference Sheets (00A Characters, 00B Locations, 00C Props)
-for i, ch in enumerate(bible.get('characters', [])[:6]):
-    p = f"output/reference_images/00A_Char_{i+1:02d}.png"
-    prompt = ch.get('sheetPrompt') or f"3-panel character reference sheet on plain neutral background, front view, back view, and one close-up face portrait of {ch.get('name', 'Character')}: {ch.get('appearance', '')}, {ch.get('outfit', '')}"
-    fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
-    ref_files.append(p)
+if not images_only or batch_start <= 1:
+    for i, ch in enumerate(bible.get('characters', [])[:6]):
+        p = f"output/reference_images/00A_Char_{i+1:02d}.png"
+        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+            prompt = ch.get('sheetPrompt') or f"3-panel character reference sheet on plain neutral background, front view, back view, and one close-up face portrait of {ch.get('name', 'Character')}: {ch.get('appearance', '')}, {ch.get('outfit', '')}"
+            fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
+        ref_files.append(p)
 
-for i, loc in enumerate(bible.get('locations', [])[:6]):
-    p = f"output/reference_images/00B_Loc_{i+1:02d}.png"
-    prompt = loc.get('refPrompt') or f"16:9 empty location reference shot of {loc.get('name', 'Location')}, {loc.get('visualStyle', '')}"
-    fetch_scene_image(prompt, p, 300 + i, loc.get('name', 'Location'))
-    ref_files.append(p)
+    for i, loc in enumerate(bible.get('locations', [])[:6]):
+        p = f"output/reference_images/00B_Loc_{i+1:02d}.png"
+        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+            prompt = loc.get('refPrompt') or f"16:9 empty location reference shot of {loc.get('name', 'Location')}, {loc.get('visualStyle', '')}"
+            fetch_scene_image(prompt, p, 300 + i, loc.get('name', 'Location'))
+        ref_files.append(p)
 
-for i, pr in enumerate(bible.get('props', [])[:6]):
-    p = f"output/reference_images/00C_Prop_{i+1:02d}.png"
-    prompt = pr.get('refPrompt') or f"Isolated prop reference image on plain neutral background of {pr.get('name', 'Prop')}"
-    fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
-    ref_files.append(p)
+    for i, pr in enumerate(bible.get('props', [])[:6]):
+        p = f"output/reference_images/00C_Prop_{i+1:02d}.png"
+        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+            prompt = pr.get('refPrompt') or f"Isolated prop reference image on plain neutral background of {pr.get('name', 'Prop')}"
+            fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
+        ref_files.append(p)
+
+if images_only:
+    for idx in range(batch_start - 1, batch_end):
+        sc = scenes[idx]
+        num = f"{idx + 1:02d}"
+        title = sc.get('title', f'Scene {num}')
+        frame_path = f"output/reference_images/{num}_ref.png"
+        is_bookend = idx == 0 or idx == len(scenes) - 1 or 'title card' in title.lower() or 'end credit' in title.lower()
+        if is_bookend:
+            sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
+            heading = project_title if idx == 0 else title
+            make_title_card(frame_path, heading, sub)
+        else:
+            prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
+            fetch_scene_image(apply_continuity_lock(prompt), frame_path, 2000 + idx, f"{num}. {title}")
+        ref_files.append(frame_path)
+
+    with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+        for rf in sorted(os.listdir('output/reference_images')):
+            if rf.endswith('.png'):
+                zf.write(os.path.join('output/reference_images', rf), rf)
+    print(f"Batch images ready: Scenes {batch_start}..{batch_end}")
+    raise SystemExit(0)
 
 uploaded_map = {}
 if os.path.isdir('uploaded_clips'):
@@ -221,7 +287,7 @@ for idx, sc in enumerate(scenes):
                 '-c:a', 'aac', '-shortest', clip_path
             ], check=True)
         else:
-            fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
+            fetch_scene_image(apply_continuity_lock(prompt), frame_path, 2000 + idx, f"{num}. {title}")
             is_song_scene = 'song' in title.lower() or 'montage' in title.lower() or 'none (silent' in dialogue.lower()
             has_audio = (not is_song_scene) and len(clean_spoken_text(dialogue)) > 1
             if has_audio:
