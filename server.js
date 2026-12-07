@@ -516,10 +516,36 @@ app.get('/api/youtube/callback', async (req, res) => {
   }
 });
 
+async function getYouTubeAccessToken(db) {
+  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN || db.youtubeTokens?.refresh_token;
+  if (refreshToken && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.YOUTUBE_CLIENT_ID,
+        client_secret: process.env.YOUTUBE_CLIENT_SECRET,
+        refresh_token: refreshToken,
+        grant_type: 'refresh_token'
+      })
+    });
+    const j = await r.json();
+    if (j.access_token) return j.access_token;
+  }
+  return db.youtubeTokens?.access_token || null;
+}
+
+app.get('/api/youtube/status', (req, res) => {
+  const db = readDB();
+  const connected = Boolean(process.env.YOUTUBE_REFRESH_TOKEN || db.youtubeTokens?.refresh_token || db.youtubeTokens?.access_token);
+  res.json({ connected });
+});
+
 app.post('/api/youtube/schedule-upload', async (req, res) => {
   const db = readDB();
-  if (!db.youtubeTokens?.access_token) {
-    return res.status(401).json({ error: 'Please connect your YouTube channel first.' });
+  const accessToken = await getYouTubeAccessToken(db);
+  if (!accessToken) {
+    return res.status(401).json({ error: 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' });
   }
   const { title, description, tags, publishAt, videoUrl, thumbUrl } = req.body || {};
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
@@ -546,7 +572,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
     const initRes = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${db.youtubeTokens.access_token}`,
+        'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
         'X-Upload-Content-Length': String(videoBuffer.length),
         'X-Upload-Content-Type': 'video/mp4'
@@ -573,7 +599,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
           const thBuf = Buffer.from(await thRes.arrayBuffer());
           const thUp = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${upData.id}`, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${db.youtubeTokens.access_token}`, 'Content-Type': 'image/png' },
+            headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'image/png' },
             body: thBuf
           });
           thumbUploaded = thUp.ok;
@@ -586,7 +612,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
   }
 });
 
-app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 60 }, { name: 'song', maxCount: 1 }, { name: 'bgm', maxCount: 1 }]), async (req, res) => {
+app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 100 }, { name: 'song', maxCount: 1 }, { name: 'bgm', maxCount: 1 }]), async (req, res) => {
   const ghToken = process.env.GITHUB_TOKEN;
   const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
   if (!ghToken) return res.status(400).json({ error: 'GITHUB_TOKEN is not set in Render Environment.' });
