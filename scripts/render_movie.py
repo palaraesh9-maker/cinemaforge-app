@@ -1,3 +1,4 @@
+```python
 import asyncio
 import glob
 import json
@@ -217,14 +218,17 @@ if images_only:
         num = f"{idx + 1:02d}"
         title = sc.get('title', f'Scene {num}')
         frame_path = f"output/reference_images/{num}_ref.png"
-        is_bookend = idx == 0 or idx == len(scenes) - 1 or 'title card' in title.lower() or 'end credit' in title.lower()
+        is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
         if is_bookend:
             sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
             heading = project_title if idx == 0 else title
             make_title_card(frame_path, heading, sub)
         else:
-            prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
-            fetch_scene_image(apply_continuity_lock(prompt), frame_path, 2000 + idx, f"{num}. {title}")
+            if os.path.exists(frame_path) and os.path.getsize(frame_path) > 35000:
+                print(f"Skipping already-good image: {frame_path}")
+            else:
+                prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
+                fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
         ref_files.append(frame_path)
 
     with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
@@ -272,7 +276,7 @@ for idx, sc in enumerate(scenes):
         subprocess.run(['ffmpeg', '-y', '-i', clip_path, '-vframes', '1', frame_path], check=False)
         clip_dur = get_audio_duration(clip_path)
     else:
-        is_bookend = idx == 0 or idx == len(scenes) - 1 or 'title card' in title.lower() or 'end credit' in title.lower()
+        is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
         if is_bookend:
             sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
             heading = project_title if idx == 0 else title
@@ -385,3 +389,4 @@ with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DE
 thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
 fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
 print('4K Master Render Complete!')
+```
