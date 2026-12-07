@@ -61,12 +61,14 @@ jobs:
             output/clips.zip
             output/Reference_Images_Numbered.zip
           retention-days: 7
+          if-no-files-found: ignore
 
       - name: Create GitHub Release for 1-Tap Download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: movie-4k-${{ github.run_number }}
           name: "4K Movie Release #${{ github.run_number }}"
+          fail_on_unmatched_files: false
           files: |
             output/Full_Movie_4K.mp4
             output/Full_Movie_Subtitles.srt
