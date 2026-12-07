@@ -330,7 +330,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
     const startNote = startNum === 1
-      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 camera push through the exact digital textures and volumetric atmosphere of the reference image as 3D text locks into place.").'
+      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen.").'
       : '';
     const endingNote = endNum >= 50
       ? `Conclude the story naturally between Scenes ${startNum} and 52, finishing with the final Resolution and End Credits (16:9 end credits card).`
