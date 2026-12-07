@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -748,6 +749,17 @@
         toast.classList.remove('opacity-100');
         toast.classList.add('opacity-0');
       }, 2200);
+    }
+
+    function showDoneModal(title, msg) {
+      const m = document.getElementById('done-modal');
+      const t = document.getElementById('done-modal-title');
+      const b = document.getElementById('done-modal-msg');
+      if (!m || !t || !b) return;
+      t.textContent = title || '🎉 പൂർത്തിയായി!';
+      b.textContent = msg || '';
+      m.classList.remove('hidden');
+      m.classList.add('flex');
     }
 
     function copyText(text) {
@@ -1666,7 +1678,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
-        st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded & Scheduled! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`;
+        st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded & Scheduled! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`; showDoneModal('🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ 4K സിനിമയും തംബ്നെയിലും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
       } catch (err) {
         st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
       }
@@ -2012,7 +2024,19 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to start');
-        box.innerHTML = `<p class="text-emerald-300 font-semibold">✅ റഫറൻസ് ഇമേജുകൾ നിർമ്മാണം തുടങ്ങി! 2–4 മിനിറ്റിനു ശേഷം Check Images Status അമർത്തുക.</p>`;
+        box.innerHTML = `<p class="text-amber-300 font-semibold">⏳ Batch ${start}–${end} നിർമ്മാണം തുടങ്ങി... പൂർത്തിയാകുമ്പോൾ തനിയെ മെസ്സേജ് ബോക്സ് വരും!</p>`;
+        if (window._refsPollTimer) clearInterval(window._refsPollTimer);
+        window._refsPollTimer = setInterval(async () => {
+          try {
+            const stRes = await fetch('/api/render-status');
+            const stData = await stRes.json();
+            if (stData.status === 'completed') {
+              clearInterval(window._refsPollTimer);
+              document.getElementById('check-refs-btn')?.click();
+              showDoneModal('🎉 റഫറൻസ് ഇമേജുകൾ പൂർത്തിയായി!', `Batch ${start}–${end} ചിത്രങ്ങളും പ്രോംപ്റ്റുകളും റെഡിയായി. ഇനി ഓരോന്നും സേവ് ചെയ്ത് Flow ↗ വഴി വീഡിയോ ഉണ്ടാക്കാം.`);
+            }
+          } catch (e) {}
+        }, 10000);
       } catch (err) {
         box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
       }
@@ -2051,5 +2075,16 @@
     });
 
   </script>
+  <div id="done-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-emerald-500/50 p-5 text-center space-y-3 shadow-2xl">
+      <div class="text-3xl">🎉</div>
+      <h3 id="done-modal-title" class="text-base font-bold text-emerald-300">പൂർത്തിയായി!</h3>
+      <p id="done-modal-msg" class="text-xs text-slate-200 leading-relaxed"></p>
+      <button type="button" onclick="document.getElementById('done-modal').classList.add('hidden');document.getElementById('done-modal').classList.remove('flex');" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+        ശരി (OK)
+      </button>
+    </div>
+  </div>
 </body>
 </html>
+```
