@@ -1,4 +1,4 @@
-```python
+import os
 import asyncio
 import glob
 import json
@@ -389,4 +389,4 @@ with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DE
 thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
 fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
 print('4K Master Render Complete!')
-```
+
