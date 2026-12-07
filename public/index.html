@@ -2030,7 +2030,7 @@
           try {
             const stRes = await fetch('/api/render-status');
             const stData = await stRes.json();
-            if (stData.status === 'completed') {
+            if (stData.runStatus === 'completed') {
               clearInterval(window._refsPollTimer);
               document.getElementById('check-refs-btn')?.click();
               showDoneModal('🎉 റഫറൻസ് ഇമേജുകൾ പൂർത്തിയായി!', `Batch ${start}–${end} ചിത്രങ്ങളും പ്രോംപ്റ്റുകളും റെഡിയായി. ഇനി ഓരോന്നും സേവ് ചെയ്ത് Flow ↗ വഴി വീഡിയോ ഉണ്ടാക്കാം.`);
@@ -2054,6 +2054,10 @@
           <p>Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}</p>
           ${refZip ? `<a href="${refZip.url}" target="_blank" class="inline-block px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold mt-2">⬇ Download ${refZip.name}</a>` : '<p class="text-slate-400">ഇതുവരെ പൂർത്തിയായിട്ടില്ല—അല്പസമയത്തിന് ശേഷം വീണ്ടും അമർത്തുക.</p>'}
         `;
+        if (data.runStatus === 'completed') {
+          renderBatchUI();
+          showDoneModal('🎉 റഫറൻസ് ഇമേജുകൾ പൂർത്തിയായി!', 'താഴെ കാണുന്ന ചിത്രങ്ങൾ സേവ് ചെയ്ത് 🚀 Flow ↗ വഴി വീഡിയോ ഉണ്ടാക്കാം.');
+        }
       } catch (err) {
         box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
       }
