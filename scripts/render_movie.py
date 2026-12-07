@@ -1,4 +1,3 @@
-import os
 import asyncio
 import glob
 import json
@@ -265,9 +264,39 @@ for idx, sc in enumerate(scenes):
         cmd = ['ffmpeg', '-y']
         if trim_flash:
             cmd += ['-ss', '1.2']
+        vf_clip = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
+        if idx == 0 and project_title:
+            ass_title_path = 'output/title_overlay.ass'
+            t_font = 'Noto Sans Malayalam' if has_malayalam(project_title) else 'Arial'
+            safe_title = project_title.replace('{', '').replace('}', '')
+            g_low = str(job.get('projectGenre', '')).lower()
+            if any(k in g_low for k in ['thriller', 'horror', 'crime', 'mystery', 'suspense', 'dark']):
+                title_bgr = '&H003C2CE5'  # Crimson Red
+            elif any(k in g_low for k in ['sci-fi', 'scifi', 'cyber', 'future', 'tech', 'ai', 'space']):
+                title_bgr = '&H00F8D238'  # Electric Cyan
+            elif any(k in g_low for k in ['drama', 'family', 'emotional', 'romance']):
+                title_bgr = '&H00F8FAFC'  # Classic Silver-White
+            else:
+                title_bgr = '&H0024BFFB'  # Hollywood Gold
+            ass_content = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: TitleMain,{t_font},92,{title_bgr},&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,2,0,1,4,4,5,60,60,20,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title}
+"""
+            with open(ass_title_path, 'w', encoding='utf-8') as af:
+                af.write(ass_content)
+            vf_clip += f",ass={ass_title_path}"
         cmd += [
             '-i', src_clip,
-            '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill',
+            '-vf', vf_clip,
             '-af', 'silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08',
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
             '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
@@ -389,4 +418,3 @@ with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DE
 thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
 fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
 print('4K Master Render Complete!')
-
