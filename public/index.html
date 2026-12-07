@@ -203,18 +203,23 @@
     <section id="tab-refimages" class="tab-panel mt-6 space-y-6 hidden">
       <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold text-amber-300">🖼️ Step 3: നമ്പർ ഇട്ട റഫറൻസ് ഇമേജുകൾ ഉണ്ടാക്കുക</h2>
-          <p class="text-xs text-slate-400 mt-1">Google Flow ക്ലിപ്പുകൾ ഉണ്ടാക്കുന്നതിന് മുമ്പ് ക്യാരക്ടർ ഷീറ്റുകളും (00A) സീൻ ഇമേജുകളും (01–52) ഇവിടെ നിന്ന് ഒറ്റയടിക്ക് ഡൗൺലോഡ് ചെയ്യാം.</p>
+          <h2 class="text-base font-semibold text-amber-300">🖼️ Step 3: 10 വീതം റഫറൻസ് ഇമേജുകളും വീഡിയോ പ്രോംപ്റ്റുകളും</h2>
+          <p class="text-xs text-slate-400 mt-1">തുടർച്ച നഷ്ടപ്പെടാതെ 10 സീനുകൾ വീതം (1–2 മിനിറ്റിൽ!) ഉണ്ടാക്കി ക്ലിപ്പുകൾ ചെയ്തു കഴിഞ്ഞ് Next 10 കൊടുക്കാം.</p>
         </div>
+        <div id="batch-selector-row" class="flex flex-wrap gap-1.5"></div>
         <div class="flex flex-wrap gap-2">
           <button type="button" id="gen-refs-btn" class="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
-            🖼️ Generate Reference Images (.zip)
+            🖼️ Generate Batch (10 Images)
           </button>
           <button type="button" id="check-refs-btn" class="px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
             🔄 Check Images Status
           </button>
+          <button type="button" id="next-batch-btn" class="px-3.5 py-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
+            Next 10 ▶
+          </button>
         </div>
         <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
+        <div id="batch-cards-container" class="space-y-3"></div>
       </div>
       <div class="flex justify-end">
         <button type="button" onclick="state.activeTab='production';saveState();renderAll();" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
@@ -359,12 +364,12 @@
       <!-- Upload Google Flow Clips & Song MP3 -->
       <div class="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 space-y-3">
         <div>
-          <h2 class="text-base font-semibold text-sky-300">📤 Upload Google Flow Clips (.mp4) & Song (.mp3)</h2>
+          <h2 class="text-base font-semibold text-sky-300">📤 Upload Google Flow Clips (.mp4 — up to 100 clips at once) & Song (.mp3)</h2>
           <p class="text-xs text-slate-400 mt-0.5">Name clips as 01_clip.mp4, 02_clip.mp4... We auto-clean start/end hums and sync song.mp3 onto song scenes.</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="upload-clips-input" class="block text-xs text-slate-400 mb-1">Google Flow Clips (.mp4)</label>
+            <label for="upload-clips-input" class="block text-xs text-slate-400 mb-1">Google Flow Clips (.mp4 — up to 100 clips at once)</label>
             <input id="upload-clips-input" type="file" accept="video/mp4" multiple class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
           </div>
           <div>
@@ -1906,15 +1911,96 @@
     renderFlowQueue();
 
 
+    let currentBatchIdx = 0;
+    function getBatchBounds() {
+      const total = state.scenes.length || 52;
+      const start = currentBatchIdx * 10 + 1;
+      const end = Math.min(total, start + 9);
+      return { start, end, total };
+    }
+    function renderBatchUI() {
+      const row = document.getElementById('batch-selector-row');
+      const cards = document.getElementById('batch-cards-container');
+      const genBtn = document.getElementById('gen-refs-btn');
+      if (!row || !cards) return;
+      const total = state.scenes.length || 0;
+      const numBatches = Math.max(1, Math.ceil(total / 10));
+      if (currentBatchIdx >= numBatches) currentBatchIdx = 0;
+      const { start, end } = getBatchBounds();
+      if (genBtn) genBtn.textContent = `🖼️ Generate Batch ${start}–${end} (10 Images)`;
+      row.innerHTML = Array.from({ length: numBatches }, (_, b) => {
+        const bs = b * 10 + 1;
+        const be = Math.min(total, bs + 9);
+        const active = b === currentBatchIdx ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-800 text-slate-300 hover:bg-slate-700';
+        return `<button type="button" onclick="window._selectBatch(${b})" class="px-2.5 py-1 rounded-lg text-[11px] cursor-pointer ${active}">${bs}–${be}</button>`;
+      }).join('');
+
+      const slice = state.scenes.slice(start - 1, end);
+      if (!slice.length) {
+        cards.innerHTML = '<p class="text-xs text-slate-400">ആദ്യം Step 1-ൽ സീനുകൾ ഉണ്ടാക്കുക.</p>';
+        return;
+      }
+      const cacheBust = Date.now();
+      cards.innerHTML = slice.map((sc, i) => {
+        const sceneIdx = start - 1 + i;
+        const num = String(sceneIdx + 1).padStart(2, '0');
+        const vidPrompt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', sc.bgmCue ? 'BGM: ' + sc.bgmCue : ''].filter(Boolean).join('\n\n');
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-300">Scene ${num}: ${sc.title || ''}</span>
+              <span class="text-[10px] text-slate-400">${sc.continuityMode || 'Character Lock'}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <img src="/api/ref-image/${num}_ref.png?t=${cacheBust}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" class="w-32 h-20 object-cover rounded border border-slate-700" alt="Scene ${num}" />
+              <span class="hidden text-[11px] text-slate-500">⏳ മുകളിൽ Generate Batch അമർത്തുക</span>
+              <div class="flex flex-wrap gap-1.5">
+                <a href="/api/ref-image/${num}_ref.png" download="${num}_ref.png" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">⬇ Save ${num}_ref.png</a>
+                <button type="button" onclick="window._copyBatchVid(${sceneIdx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer">📋 Copy Video Prompt</button>
+                <button type="button" onclick="window._openFlowWithPrompt(${sceneIdx})" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer">🚀 Flow ↗</button>
+              </div>
+            </div>
+            <pre class="text-[10px] text-slate-400 bg-slate-900 rounded p-2 max-h-20 overflow-y-auto whitespace-pre-wrap">${vidPrompt.replace(/</g, '&lt;')}</pre>
+          </div>
+        `;
+      }).join('');
+    }
+    window._selectBatch = (b) => { currentBatchIdx = b; renderBatchUI(); };
+    window._copyBatchVid = (idx) => {
+      const sc = state.scenes[idx] || {};
+      const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', 'BGM: ' + (sc.bgmCue || 'Subtle cinematic atmospheric underscore.'), sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
+      copyText(vidTxt);
+      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Video Prompt copied!`);
+    };
+    window._openFlowWithPrompt = (idx) => {
+      window._copyBatchVid(idx);
+      window.open('https://labs.google/fx/tools/flow', '_blank');
+    };
+    document.getElementById('next-batch-btn')?.addEventListener('click', () => {
+      const numBatches = Math.max(1, Math.ceil((state.scenes.length || 0) / 10));
+      currentBatchIdx = (currentBatchIdx + 1) % numBatches;
+      renderBatchUI();
+    });
+    const _origRenderAll2 = renderAll;
+    renderAll = function() {
+      _origRenderAll2();
+      renderBatchUI();
+    };
+    renderBatchUI();
+
     document.getElementById('gen-refs-btn')?.addEventListener('click', async () => {
       const box = document.getElementById('refs-status-box');
+      const { start, end } = getBatchBounds();
       box.classList.remove('hidden');
-      box.innerHTML = '<p class="text-amber-300">⏳ റഫറൻസ് ഇമേജുകൾ തയ്യാറാക്കുന്നു (2–4 മിനിറ്റ് എടുക്കും)...</p>';
+      box.innerHTML = `<p class="text-amber-300">⏳ Batch ${start}–${end} റഫറൻസ് ഇമേജുകൾ തയ്യാറാക്കുന്നു (1–2 മിനിറ്റ്)...</p>`;
       try {
         const res = await fetch('/api/render-movie', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            imagesOnly: true,
+            batchStart: start,
+            batchEnd: end,
             language: state.lang,
             projectTitle: state.projectTitle,
             projectGenre: state.projectGenre,
