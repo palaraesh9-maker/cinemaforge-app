@@ -27,6 +27,7 @@ trim_flash = bool(job.get('trimFlash', False))
 burn_captions = bool(job.get('burnCaptions', False))
 film_grade = bool(job.get('filmGrade', True))
 images_only = bool(job.get('imagesOnly', False))
+sheets_only = bool(job.get('sheetsOnly', False))
 batch_start = max(1, int(job.get('batchStart', 1)))
 batch_end = min(len(scenes), int(job.get('batchEnd', len(scenes) or 52)))
 
@@ -192,26 +193,26 @@ clip_files = []
 if not images_only or batch_start <= 1:
     for i, ch in enumerate(bible.get('characters', [])[:6]):
         p = f"output/reference_images/00A_Char_{i+1:02d}.png"
-        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+        if sheets_only or not (images_only and os.path.exists(p) and os.path.getsize(p) > 60000):
             prompt = ch.get('sheetPrompt') or f"3-panel character reference sheet on plain neutral background, front view, back view, and one close-up face portrait of {ch.get('name', 'Character')}: {ch.get('appearance', '')}, {ch.get('outfit', '')}"
             fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
         ref_files.append(p)
 
     for i, loc in enumerate(bible.get('locations', [])[:6]):
         p = f"output/reference_images/00B_Loc_{i+1:02d}.png"
-        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+        if sheets_only or not (images_only and os.path.exists(p) and os.path.getsize(p) > 60000):
             prompt = loc.get('refPrompt') or f"16:9 empty location reference shot of {loc.get('name', 'Location')}, {loc.get('visualStyle', '')}"
             fetch_scene_image(prompt, p, 300 + i, loc.get('name', 'Location'))
         ref_files.append(p)
 
     for i, pr in enumerate(bible.get('props', [])[:6]):
         p = f"output/reference_images/00C_Prop_{i+1:02d}.png"
-        if not (images_only and os.path.exists(p) and os.path.getsize(p) > 35000):
+        if sheets_only or not (images_only and os.path.exists(p) and os.path.getsize(p) > 60000):
             prompt = pr.get('refPrompt') or f"Isolated prop reference image on plain neutral background of {pr.get('name', 'Prop')}"
             fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
         ref_files.append(p)
 
-if images_only:
+if images_only and not sheets_only:
     for idx in range(batch_start - 1, batch_end):
         sc = scenes[idx]
         num = f"{idx + 1:02d}"
@@ -223,7 +224,7 @@ if images_only:
             heading = project_title if idx == 0 else title
             make_title_card(frame_path, heading, sub)
         else:
-            if os.path.exists(frame_path) and os.path.getsize(frame_path) > 35000:
+            if os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
                 print(f"Skipping already-good image: {frame_path}")
             else:
                 prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
