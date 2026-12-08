@@ -212,30 +212,31 @@ if not images_only or batch_start <= 1:
             fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
         ref_files.append(p)
 
-if images_only and not sheets_only:
-    for idx in range(batch_start - 1, batch_end):
-        sc = scenes[idx]
-        num = f"{idx + 1:02d}"
-        title = sc.get('title', f'Scene {num}')
-        frame_path = f"output/reference_images/{num}_ref.png"
-        is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
-        if is_bookend:
-            sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
-            heading = project_title if idx == 0 else title
-            make_title_card(frame_path, heading, sub)
-        else:
-            if os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
-                print(f"Skipping already-good image: {frame_path}")
+if images_only:
+    if not sheets_only:
+        for idx in range(batch_start - 1, batch_end):
+            sc = scenes[idx]
+            num = f"{idx + 1:02d}"
+            title = sc.get('title', f'Scene {num}')
+            frame_path = f"output/reference_images/{num}_ref.png"
+            is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
+            if is_bookend:
+                sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
+                heading = project_title if idx == 0 else title
+                make_title_card(frame_path, heading, sub)
             else:
-                prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
-                fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
-        ref_files.append(frame_path)
+                if os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
+                    print(f"Skipping already-good image: {frame_path}")
+                else:
+                    prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
+                    fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
+            ref_files.append(frame_path)
 
     with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
         for rf in sorted(os.listdir('output/reference_images')):
             if rf.endswith('.png'):
                 zf.write(os.path.join('output/reference_images', rf), rf)
-    print(f"Batch images ready: Scenes {batch_start}..{batch_end}")
+    print(f"Images ready (sheets_only={sheets_only}): Scenes {batch_start}..{batch_end}")
     raise SystemExit(0)
 
 uploaded_map = {}
