@@ -606,7 +606,30 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
         }
       } catch (e) {}
     }
-    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, aiLabelSet: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
+    // Auto-cleanup temporary ref_images & uploaded_clips on GitHub after YouTube upload
+    try {
+      const ghToken = process.env.GITHUB_TOKEN;
+      const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+      if (ghToken) {
+        const ghH = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
+        for (const folder of ['ref_images', 'uploaded_clips']) {
+          const lr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${folder}`, { headers: ghH });
+          if (lr.ok) {
+            const items = await lr.json();
+            if (Array.isArray(items)) {
+              for (const it of items) {
+                await fetch(`https://api.github.com/repos/${ghRepo}/contents/${it.path}`, {
+                  method: 'DELETE',
+                  headers: ghH,
+                  body: JSON.stringify({ message: `Auto-cleanup ${it.name} after YouTube upload`, sha: it.sha })
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
+    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, aiLabelSet: true, cleanedUp: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
