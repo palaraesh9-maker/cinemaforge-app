@@ -68,6 +68,7 @@
     <nav class="flex flex-wrap gap-2 mt-5 pb-4 border-b border-slate-800" aria-label="Production Stages">
       <button type="button" data-tab="development" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">1. കഥ & സീൻ</button>
       <button type="button" data-tab="preprod" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">2. പാട്ട് & കാസ്റ്റ്</button>
+      <button type="button" data-tab="castprops" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">🎭 കാസ്റ്റ് & ഇമേജ്</button>
       <button type="button" data-tab="refimages" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">3. റഫറൻസ് ഇമേജുകൾ</button>
       <button type="button" data-tab="production" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">4. Flow ക്ലിപ്പുകൾ</button>
       <button type="button" data-tab="postprod" class="stage-tab px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">5. 4K സിനിമ Render</button>
@@ -154,6 +155,23 @@
           <label for="project-logline" id="ui-lbl-logline" class="block text-xs font-medium text-slate-400 mb-1">Logline & Script Hook (First 15 Seconds)</label>
           <textarea id="project-logline" rows="3" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"></textarea>
         </div>
+      </div>
+    </section>
+
+    <!-- DEDICATED TAB: CAST & PROPS IMAGE STUDIO (GENERATE + UPLOAD) -->
+    <section id="tab-castprops" class="tab-panel mt-6 space-y-6 hidden">
+      <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold text-amber-300">🎭 കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ഇമേജ് സ്റ്റുഡിയോ</h2>
+          <p class="text-xs text-slate-400 mt-1">കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ചിത്രങ്ങൾ പേരുകൾ സഹിതം ഇവിടെ ഉണ്ടാക്കുകയോ, നിങ്ങളുടെ സ്വന്തം ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യുകയോ ചെയ്യാം.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="tab-gen-cast-btn" class="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+            🖼️ Generate Named Cast & Prop Images
+          </button>
+          <span id="tab-cast-status" class="text-xs text-slate-300"></span>
+        </div>
+        <div id="tab-cast-gallery" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
     </section>
 
@@ -543,7 +561,7 @@
         previewBtn: 'Theater Preview',
         exportBtn: 'Export Script',
         runtimeLabel: 'Target Movie Runtime (5:00 – 7:00 min for YouTube)',
-        tabs: ['1. കഥ & സീൻ', '2. പാട്ട് & കാസ്റ്റ്', '3. റഫറൻസ് ഇമേജുകൾ', '4. Flow ക്ലിപ്പുകൾ', '5. 4K സിനിമ Render', '6. YouTube'],
+        tabs: ['1. കഥ & സീൻ', '2. പാട്ട് & കാസ്റ്റ്', '🎭 കാസ്റ്റ് & ഇമേജ്', '3. റഫറൻസ് ഇമേജുകൾ', '4. Flow ക്ലിപ്പുകൾ', '5. 4K സിനിമ Render', '6. YouTube'],
         trendHeading: 'High-Retention YouTube Movie Blueprints (5–7 Min)',
         trendSub: 'Pick a trending format to load a complete 5–7 minute theater-style scene & song plan.',
         storyHeading: 'Story & Screenplay Details',
@@ -582,7 +600,7 @@
         previewBtn: 'തിയേറ്റർ പ്രിവ്യൂ',
         exportBtn: 'സ്ക്രിപ്റ്റ് സേവ് ചെയ്യുക',
         runtimeLabel: 'ലക്ഷ്യമിടുന്ന സിനിമ ദൈർഘ്യം (യൂട്യൂബിന് 5:00 – 7:00 മിനിറ്റ്)',
-        tabs: ['1. Story & Scenes', '2. Song & Cast', '3. Reference Images', '4. Flow Clips', '5. 4K Render', '6. YouTube'],
+        tabs: ['1. Story & Scenes', '2. Song & Cast', '🎭 Cast & Images', '3. Reference Images', '4. Flow Clips', '5. 4K Render', '6. YouTube'],
         trendHeading: 'യൂട്യൂബിൽ കൂടുതൽ ശ്രദ്ധിക്കപ്പെടുന്ന 5–7 മിനിറ്റ് സിനിമാ ടെംപ്ലേറ്റുകൾ',
         trendSub: 'ഒരു ട്രെൻഡിംഗ് വിഷയം തിരഞ്ഞെടുത്താൽ മുഴുവൻ സീനുകളും പാട്ടും തനിയെ ലോഡ് ആകും.',
         storyHeading: 'കഥയും തിരക്കഥയും',
@@ -1887,7 +1905,7 @@
 
     function renderCastGallery() {
       const gal = document.getElementById('cast-sheets-gallery');
-      if (!gal) return;
+      const tabGal = document.getElementById('tab-cast-gallery');
       const chars = (state.continuityBible?.characters || []).map((c, i) => ({
         label: c.name || `Character ${i+1}`,
         role: 'Character',
@@ -1899,16 +1917,44 @@
         file: `00C_Prop_${String(i+1).padStart(2,'0')}.png`
       }));
       const items = [...chars, ...props];
-      if (!items.length) { gal.innerHTML = ''; return; }
       const cb = Date.now();
-      gal.innerHTML = items.map((it) => `
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 space-y-1.5">
-          <p class="text-[11px] font-bold text-amber-300 truncate">${it.label} <span class="text-slate-500 font-normal">(${it.role})</span></p>
-          <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-24 object-cover rounded border border-slate-800" alt="${it.label}" />
-          <a href="/api/ref-image/${it.file}" download="${it.label.replace(/[^a-zA-Z0-9_-]/g,'_')}.png" class="block text-center py-1 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">⬇ Save ${it.label}</a>
+      const cardsHtml = items.length ? items.map((it) => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+          <p class="text-xs font-bold text-amber-300 truncate">${it.label} <span class="text-slate-500 font-normal">(${it.role})</span></p>
+          <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-32 object-cover rounded border border-slate-800" alt="${it.label}" />
+          <div class="flex flex-wrap gap-1.5">
+            <a href="/api/ref-image/${it.file}" download="${it.label.replace(/[^a-zA-Z0-9_-]/g,'_')}.png" class="flex-1 text-center py-1.5 px-2 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">⬇ Save</a>
+            <label class="flex-1 text-center py-1.5 px-2 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
+              📤 Upload <input type="file" accept="image/*" class="hidden" onchange="window._uploadCastRef(this, '${it.file}', '${it.label.replace(/'/g,'')}')" />
+            </label>
+          </div>
         </div>
-      `).join('');
+      `).join('') : '<p class="text-xs text-slate-400">ആദ്യം Step 1-ൽ കഥയും കഥാപാത്രങ്ങളും ഉണ്ടാക്കുക.</p>';
+      if (gal) gal.innerHTML = cardsHtml;
+      if (tabGal) tabGal.innerHTML = cardsHtml;
     }
+    window._uploadCastRef = async (input, filename, label) => {
+      const file = input.files?.[0];
+      if (!file) return;
+      showToast(`⏳ Uploading ${label}...`);
+      try {
+        const fd = new FormData();
+        fd.append('filename', filename);
+        fd.append('image', file);
+        const res = await fetch('/api/upload-ref-image', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        renderCastGallery();
+        showDoneModal('🎉 ഇമേജ് അപ്‌ലോഡ് പൂർത്തിയായി!', `${label} ഇമേജ് (${filename}) സ്റ്റുഡിയോയിലേക്ക് സേവ് ചെയ്തു.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+    document.getElementById('tab-gen-cast-btn')?.addEventListener('click', () => {
+      const st = document.getElementById('tab-cast-status');
+      if (st) st.textContent = '⏳ ചിത്രങ്ങൾ തയ്യാറാക്കുന്നു...';
+      document.getElementById('gen-cast-sheets-btn')?.click();
+    });
     const _origRenderAll3 = renderAll;
     renderAll = function() { _origRenderAll3(); renderCastGallery(); };
     renderCastGallery();
