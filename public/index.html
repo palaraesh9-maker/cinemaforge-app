@@ -112,6 +112,15 @@
             </div>
           </div>
           <div id="continuity-bible-content" class="text-xs text-slate-300 space-y-2"></div>
+          <div class="pt-2 border-t border-slate-800 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="gen-cast-sheets-btn" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+                🖼️ Generate Named Cast & Prop Images
+              </button>
+              <span id="cast-sheets-status" class="text-xs text-slate-300"></span>
+            </div>
+            <div id="cast-sheets-gallery" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
         </div>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -1875,6 +1884,73 @@
         state.uploadedClips = data.clips || [];
         saveState();
         renderFlowQueue();
+
+    function renderCastGallery() {
+      const gal = document.getElementById('cast-sheets-gallery');
+      if (!gal) return;
+      const chars = (state.continuityBible?.characters || []).map((c, i) => ({
+        label: c.name || `Character ${i+1}`,
+        role: 'Character',
+        file: `00A_Char_${String(i+1).padStart(2,'0')}.png`
+      }));
+      const props = (state.continuityBible?.props || []).map((p, i) => ({
+        label: p.name || `Prop ${i+1}`,
+        role: 'Prop',
+        file: `00C_Prop_${String(i+1).padStart(2,'0')}.png`
+      }));
+      const items = [...chars, ...props];
+      if (!items.length) { gal.innerHTML = ''; return; }
+      const cb = Date.now();
+      gal.innerHTML = items.map((it) => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 space-y-1.5">
+          <p class="text-[11px] font-bold text-amber-300 truncate">${it.label} <span class="text-slate-500 font-normal">(${it.role})</span></p>
+          <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-24 object-cover rounded border border-slate-800" alt="${it.label}" />
+          <a href="/api/ref-image/${it.file}" download="${it.label.replace(/[^a-zA-Z0-9_-]/g,'_')}.png" class="block text-center py-1 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">⬇ Save ${it.label}</a>
+        </div>
+      `).join('');
+    }
+    const _origRenderAll3 = renderAll;
+    renderAll = function() { _origRenderAll3(); renderCastGallery(); };
+    renderCastGallery();
+
+    document.getElementById('gen-cast-sheets-btn')?.addEventListener('click', async () => {
+      const st = document.getElementById('cast-sheets-status');
+      st.textContent = '⏳ കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ചിത്രങ്ങൾ തയ്യാറാക്കുന്നു...';
+      try {
+        const res = await fetch('/api/render-movie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imagesOnly: true,
+            sheetsOnly: true,
+            batchStart: 1,
+            batchEnd: 1,
+            language: state.lang,
+            projectTitle: state.projectTitle,
+            projectGenre: state.projectGenre,
+            continuityBible: state.continuityBible || {},
+            scenes: state.scenes,
+            songs: state.songs,
+            youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
+          })
+        });
+        if (!res.ok) throw new Error('Failed to start');
+        if (window._castPoll) clearInterval(window._castPoll);
+        window._castPoll = setInterval(async () => {
+          try {
+            const sr = await (await fetch('/api/render-status')).json();
+            if (sr.runStatus === 'completed') {
+              clearInterval(window._castPoll);
+              st.textContent = '✅ പൂർത്തിയായി!';
+              renderCastGallery();
+              showDoneModal('🎉 കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ചിത്രങ്ങൾ റെഡി!', 'പേരുകൾ സഹിതം ചിത്രങ്ങൾ സേവ് ആയിട്ടുണ്ട്. ഇനി സീനുകൾ തുടങ്ങാം.');
+            }
+          } catch (e) {}
+        }, 8000);
+      } catch (err) {
+        st.textContent = err.message;
+      }
+    });
         showToast(state.lang === 'ml' ? `GitHub-ൽ ${state.uploadedClips.length} ക്ലിപ്പുകൾ കണ്ടെത്തി!` : `Synced ${state.uploadedClips.length} clips from GitHub!`);
       } catch (err) {
         showToast(err.message);
