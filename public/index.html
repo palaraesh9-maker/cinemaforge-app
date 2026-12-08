@@ -1915,20 +1915,25 @@
       const chars = (state.continuityBible?.characters || []).map((c, i) => ({
         label: c.name || `Character ${i+1}`,
         role: 'Character',
-        file: `00A_Char_${String(i+1).padStart(2,'0')}.png`
+        file: `00A_Char_${String(i+1).padStart(2,'0')}.png`,
+        prompt: (c.sheetPrompt || `Full-body turnaround character sheet on plain neutral studio background of ${c.name || 'Character'}: ${c.appearance || ''}, ${c.outfit || ''}`) + ', ARRI Alexa 65, photorealistic 8k, no text, no watermark'
       }));
       const props = (state.continuityBible?.props || []).map((p, i) => ({
         label: p.name || `Prop ${i+1}`,
         role: 'Prop',
-        file: `00C_Prop_${String(i+1).padStart(2,'0')}.png`
+        file: `00C_Prop_${String(i+1).padStart(2,'0')}.png`,
+        prompt: (p.refPrompt || `Isolated studio product reference shot on plain neutral background of ${p.name || 'Prop'}`) + ', ARRI Alexa 65, photorealistic 8k, no text, no watermark'
       }));
       const items = [...chars, ...props];
+      window._castItemPrompts = items.map((x) => x.prompt);
       const cb = Date.now();
-      const cardsHtml = items.length ? items.map((it) => `
+      const cardsHtml = items.length ? items.map((it, idx) => `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
           <p class="text-xs font-bold text-amber-300 truncate">${it.label} <span class="text-slate-500 font-normal">(${it.role})</span></p>
           <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-32 object-cover rounded border border-slate-800" alt="${it.label}" />
+          <pre class="text-[10px] text-slate-300 bg-slate-900 border border-slate-800 rounded p-2 max-h-20 overflow-y-auto whitespace-pre-wrap">${it.prompt.replace(/</g, '&lt;')}</pre>
           <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="copyText(window._castItemPrompts[${idx}]||'');showToast('Prompt copied!');" class="flex-1 text-center py-1.5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">📋 Copy Prompt</button>
             <a href="/api/ref-image/${it.file}" download="${it.label.replace(/[^a-zA-Z0-9_-]/g,'_')}.png" class="flex-1 text-center py-1.5 px-2 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">⬇ Save</a>
             <label class="flex-1 text-center py-1.5 px-2 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
               📤 Upload <input type="file" accept="image/*" class="hidden" onchange="window._uploadCastRef(this, '${it.file}', '${it.label.replace(/'/g,'')}')" />
