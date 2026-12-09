@@ -30,19 +30,42 @@ images_only = bool(job.get('imagesOnly', False))
 sheets_only = bool(job.get('sheetsOnly', False))
 batch_start = max(1, int(job.get('batchStart', 1)))
 batch_end = min(len(scenes), int(job.get('batchEnd', len(scenes) or 52)))
+force_regen = bool(job.get('forceRegen', False))
 
-char_locks = []
-for ch in bible.get('characters', []):
+gh_repo = job.get('ghRepo', 'palaraesh9-maker/cinemaforge-app')
+char_entries = []
+for idx_c, ch in enumerate(bible.get('characters', [])):
     cname = str(ch.get('name', '')).strip()
+    sname = str(ch.get('sheetName', '')).strip()
     cdesc = f"{ch.get('appearance', '')}, {ch.get('outfit', '')}".strip(', ')
-    if cname and cdesc:
-        char_locks.append((cname.lower(), f"{cname} ({cdesc})"))
+    aliases = [a.lower() for a in (cname, sname) if a]
+    char_entries.append({
+        'aliases': aliases,
+        'label': sname or cname or f'Character {idx_c+1}',
+        'desc': cdesc,
+        'file': f"output/reference_images/00A_Char_{idx_c+1:02d}.png",
+        'raw_url': f"https://raw.githubusercontent.com/{gh_repo}/main/ref_images/00A_Char_{idx_c+1:02d}.png",
+    })
 
-def apply_continuity_lock(prompt_text):
-    low = (prompt_text or '').lower()
-    matched = [desc for cname, desc in char_locks if cname in low]
-    if matched:
-        return f"{prompt_text}. STRICT CHARACTER CONTINUITY: {'; '.join(matched)}"
+def find_scene_chars(sc, prompt_text=''):
+    haystack = " ".join([
+        str(prompt_text or ''),
+        str(sc.get('imagePrompt', '') or ''),
+        str(sc.get('videoPrompt', '') or ''),
+        str(sc.get('dialogue', '') or ''),
+        str(sc.get('title', '') or ''),
+    ]).lower()
+    hits = []
+    for ce in char_entries:
+        if any(al in haystack for al in ce['aliases']):
+            hits.append(ce)
+    return hits
+
+def apply_continuity_lock(prompt_text, sc=None):
+    hits = find_scene_chars(sc or {}, prompt_text)
+    descs = [f"{h['label']} ({h['desc']})" for h in hits if h['desc']]
+    if descs:
+        return f"{prompt_text}. STRICT CHARACTER CONTINUITY: {'; '.join(descs)}"
     return prompt_text
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
 POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
@@ -94,8 +117,35 @@ HF_MODELS = [
     'stabilityai/stable-diffusion-xl-base-1.0'
 ]
 
-def fetch_scene_image(prompt, filename, seed, fallback_title):
+def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
     clean_prompt = f"{prompt}, cinematic 16:9 film still, photorealistic, natural realistic framing without watermarks"
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+    if POLLINATIONS_KEY:
+        headers['Authorization'] = f'Bearer {POLLINATIONS_KEY}'
+
+    # Tier 1: Image-to-Image Character Consistency via Pollinations Kontext when uploaded character image exists
+    if ref_urls:
+        ref_url = ref_urls[0]
+        kontext_prompt = f"Using the EXACT same person (same face, hair, skin tone, and outfit) from the reference image, generate this 16:9 cinematic movie still: {clean_prompt}"
+        enc_k = urllib.parse.quote(kontext_prompt[:340])
+        enc_ref = urllib.parse.quote(ref_url, safe='')
+        k_url = (
+            f"https://gen.pollinations.ai/image/{enc_k}?model=kontext&image={enc_ref}&width=1280&height=720&seed={seed}"
+            if POLLINATIONS_KEY
+            else f"https://image.pollinations.ai/prompt/{enc_k}?model=kontext&image={enc_ref}&width=1280&height=720&nologo=true&seed={seed}"
+        )
+        try:
+            kr = requests.get(k_url, headers=headers, timeout=80)
+            ktype = kr.headers.get('content-type', '')
+            if kr.status_code == 200 and 'image' in ktype and len(kr.content) > 60000:
+                with open(filename, 'wb') as f:
+                    f.write(kr.content)
+                print(f"Kontext char-ref success: {filename}")
+                time.sleep(2.5)
+                return True
+            print(f"Kontext status={kr.status_code} len={len(kr.content)}")
+        except Exception as e:
+            print("Kontext err:", e)
     if HF_TOKEN:
         for hf_model in HF_MODELS:
             for hf_try in range(2):
@@ -110,7 +160,7 @@ def fetch_scene_image(prompt, filename, seed, fallback_title):
                         with open(filename, 'wb') as f:
                             f.write(hf_res.content)
                         time.sleep(1.5)
-                        return
+                        return True
                     print(f'HF {hf_model} status={hf_res.status_code}')
                     if hf_res.status_code in (429, 503):
                         time.sleep(8)
@@ -138,13 +188,14 @@ def fetch_scene_image(prompt, filename, seed, fallback_title):
                 with open(filename, 'wb') as f:
                     f.write(r.content)
                 time.sleep(3.5)
-                return
+                return True
             print(f'Pollinations {p_model} attempt {attempt+1} status={r.status_code}')
         except Exception as e:
             print(f'Pollinations {p_model} attempt {attempt+1}:', e)
         time.sleep(5 + attempt * 3)
 
     make_title_card(filename, fallback_title, prompt[:60])
+    return False
 
 def clean_spoken_text(text):
     clean = (text or '').strip()
@@ -214,6 +265,7 @@ if not images_only or batch_start <= 1:
 
 if images_only:
     if not sheets_only:
+        retry_queue = []
         for idx in range(batch_start - 1, batch_end):
             sc = scenes[idx]
             num = f"{idx + 1:02d}"
@@ -225,12 +277,22 @@ if images_only:
                 heading = project_title if idx == 0 else title
                 make_title_card(frame_path, heading, sub)
             else:
-                if os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
+                if not force_regen and os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
                     print(f"Skipping already-good image: {frame_path}")
                 else:
-                    prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}")
-                    fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}")
+                    matched_chars = find_scene_chars(sc)
+                    ref_urls = [c['raw_url'] for c in matched_chars if os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
+                    prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}", sc)
+                    ok = fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}", ref_urls=ref_urls)
+                    if not ok:
+                        retry_queue.append((idx, sc, frame_path, prompt, ref_urls, f"{num}. {title}"))
             ref_files.append(frame_path)
+
+        if retry_queue:
+            print(f"Retrying {len(retry_queue)} fallback scene(s) after cooldown...")
+            time.sleep(8)
+            for idx, sc, frame_path, prompt, ref_urls, fb in retry_queue:
+                fetch_scene_image(prompt, frame_path, 5000 + idx, fb, ref_urls=ref_urls)
 
     with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
         for rf in sorted(os.listdir('output/reference_images')):
