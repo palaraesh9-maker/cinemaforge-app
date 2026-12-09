@@ -37,12 +37,15 @@ char_entries = []
 for idx_c, ch in enumerate(bible.get('characters', [])):
     cname = str(ch.get('name', '')).strip()
     sname = str(ch.get('sheetName', '')).strip()
-    cdesc = f"{ch.get('appearance', '')}, {ch.get('outfit', '')}".strip(', ')
+    capp = str(ch.get('appearance', '')).strip()
+    coutfit = str(ch.get('outfit', '')).strip()
     aliases = [a.lower() for a in (cname, sname) if a]
     char_entries.append({
         'aliases': aliases,
         'label': sname or cname or f'Character {idx_c+1}',
-        'desc': cdesc,
+        'appearance': capp,
+        'outfit': coutfit,
+        'desc': f"{capp}, {coutfit}".strip(', '),
         'file': f"output/reference_images/00A_Char_{idx_c+1:02d}.png",
         'raw_url': f"https://raw.githubusercontent.com/{gh_repo}/main/ref_images/00A_Char_{idx_c+1:02d}.png",
     })
@@ -61,12 +64,25 @@ def find_scene_chars(sc, prompt_text=''):
             hits.append(ce)
     return hits
 
+OUTFIT_WORDS = ('wearing', 'shirt', 't-shirt', 'kurti', 'kurta', 'saree', 'suit', 'blazer', 'hoodie', 'jacket', 'dress', 'coat', 'uniform')
+
 def apply_continuity_lock(prompt_text, sc=None):
-    hits = find_scene_chars(sc or {}, prompt_text)
-    descs = [f"{h['label']} ({h['desc']})" for h in hits if h['desc']]
+    sc = sc or {}
+    hits = find_scene_chars(sc, prompt_text)
+    wardrobe = str(sc.get('wardrobe', '') or '').strip()
+    low_p = (prompt_text or '').lower()
+    has_scene_outfit = bool(wardrobe) or any(w in low_p for w in OUTFIT_WORDS)
+    descs = []
+    for h in hits:
+        parts = [h['appearance']] if h.get('appearance') else []
+        if not has_scene_outfit and h.get('outfit'):
+            parts.append(h['outfit'])
+        if parts:
+            descs.append(f"{h['label']} ({', '.join(parts)})")
+    extra = f" Scene outfit: {wardrobe}." if wardrobe else ""
     if descs:
-        return f"{prompt_text}. STRICT CHARACTER CONTINUITY: {'; '.join(descs)}"
-    return prompt_text
+        return f"{prompt_text}.{extra} STRICT FACE & APPEARANCE CONTINUITY: {'; '.join(descs)}"
+    return f"{prompt_text}.{extra}" if extra else prompt_text
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
 POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
 
@@ -126,7 +142,7 @@ def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
     # Tier 1: Image-to-Image Character Consistency via Pollinations Kontext when uploaded character image exists
     if ref_urls:
         ref_url = ref_urls[0]
-        kontext_prompt = f"Using the EXACT same person (same face, hair, skin tone, and outfit) from the reference image, generate this 16:9 cinematic movie still: {clean_prompt}"
+        kontext_prompt = f"Using the EXACT same person (identical face, hairstyle, and skin tone from the reference image; wear the outfit described in the scene prompt), generate this 16:9 cinematic movie still: {clean_prompt}"
         enc_k = urllib.parse.quote(kontext_prompt[:750])
         enc_ref = urllib.parse.quote(ref_url, safe='')
         k_url = (
@@ -385,7 +401,8 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
             ], check=True)
         else:
             fetch_scene_image(apply_continuity_lock(prompt), frame_path, 2000 + idx, f"{num}. {title}")
-            is_song_scene = 'song' in title.lower() or 'montage' in title.lower() or 'none (silent' in dialogue.lower()
+            bgm_low = str(sc.get('bgmCue', '') or '').lower()
+            is_song_scene = 'song' in title.lower() or 'montage' in title.lower() or 'none (silent' in dialogue.lower() or 'silent audio' in bgm_low or 'no bgm' in bgm_low or (13 <= idx <= 17 and not clean_spoken_text(dialogue))
             has_audio = (not is_song_scene) and len(clean_spoken_text(dialogue)) > 1
             if has_audio:
                 asyncio.run(make_tts(dialogue, audio_path))
@@ -427,8 +444,8 @@ with open(srt_path, 'w', encoding='utf-8') as sf:
 if os.path.exists('song.mp3'):
     song_offset = 0.0
     for idx, sc in enumerate(scenes):
-        t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '')).lower()
-        if 'song' in t_low or 'montage' in t_low or 'none (silent' in t_low:
+        t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '') + ' ' + sc.get('bgmCue', '')).lower()
+        if 'song' in t_low or 'montage' in t_low or 'none (silent' in t_low or 'silent audio' in t_low or 'no bgm' in t_low or (13 <= idx <= 17 and not clean_spoken_text(sc.get('dialogue', ''))):
             c_path = clip_files[idx]
             synced_path = c_path.replace('.mp4', '_song.mp4')
             clip_dur = get_audio_duration(c_path)
