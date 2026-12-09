@@ -50,6 +50,10 @@
           <span>⬇</span>
           <span id="ui-export-btn">Export Script</span>
         </button>
+        <button type="button" id="backup-proj-btn" class="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold cursor-pointer">💾 Backup</button>
+        <label class="px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold cursor-pointer">
+          📂 Restore <input id="restore-proj-input" type="file" accept=".json,application/json" class="hidden" />
+        </label>
       </div>
     </header>
 
@@ -236,6 +240,10 @@
             <input id="force-regen-batch" type="checkbox" class="accent-amber-500" />
             <span>🔄 Force Regenerate Batch</span>
           </label>
+          <label class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-950/50 border border-purple-500/40 text-xs text-purple-200 cursor-pointer">
+            <input id="grid-mode-batch" type="checkbox" class="accent-purple-400" />
+            <span>🧩 Auto 2x2 Grid Mode</span>
+          </label>
           <button type="button" id="check-refs-btn" class="px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
             🔄 Check Images Status
           </button>
@@ -244,6 +252,21 @@
           </button>
         </div>
         <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
+                <div id="grid-studio-box" class="bg-slate-950 border border-purple-500/30 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-purple-300">🧩 2x2 Storyboard Grid Studio (4 സീനുകൾ ഒന്നിച്ച് = 100% ഒരേ മുഖം!)</p>
+              <p class="text-[11px] text-slate-400">Google Flow / Gemini-ൽ ഒറ്റ 2x2 ചിത്രം ഉണ്ടാക്കി താഴെ അപ്‌ലോഡ് ചെയ്താൽ ആപ്പ് തന്നെ 4 സീനുകളായി മുറിച്ച് സേവ് ചെയ്യും.</p>
+            </div>
+            <select id="grid-chunk-select" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-amber-300 font-semibold"></select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="copy-grid-prompt-btn" class="px-3 py-2 rounded-lg bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-bold cursor-pointer">📋 Copy 2x2 Grid Prompt (4 Scenes)</button>
+            <label class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer">
+              🧩 Upload 2x2 Grid (Auto-Crop &amp; Save) <input id="upload-grid-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
         <div id="batch-cards-container" class="space-y-3"></div>
       </div>
       <div class="flex justify-end">
@@ -2075,6 +2098,17 @@
         return `<button type="button" onclick="window._selectBatch(${b})" class="px-2.5 py-1 rounded-lg text-[11px] cursor-pointer ${active}">${bs}–${be}</button>`;
       }).join('');
 
+      const gridSel = document.getElementById('grid-chunk-select');
+      if (gridSel && total > 0) {
+        const opts = [];
+        for (let gs = start; gs <= end; gs += 4) {
+          const ge = Math.min(end, gs + 3);
+          opts.push(`<option value="${gs}-${ge}">Scenes ${String(gs).padStart(2,'0')}–${String(ge).padStart(2,'0')}</option>`);
+        }
+        const prev = gridSel.value;
+        gridSel.innerHTML = opts.join('');
+        if (opts.some((o) => o.includes(`value="${prev}"`))) gridSel.value = prev;
+      }
       const slice = state.scenes.slice(start - 1, end);
       if (!slice.length) {
         cards.innerHTML = '<p class="text-xs text-slate-400">ആദ്യം Step 1-ൽ സീനുകൾ ഉണ്ടാക്കുക.</p>';
@@ -2141,7 +2175,9 @@
       const sc = state.scenes[idx] || {};
       const cleanSfx = /silent audio|no bgm/i.test(sc.sfx || '') ? 'Soft natural ambient room tone' : (sc.sfx || '');
       const cleanBgm = /silent audio|no bgm/i.test(sc.bgmCue || '') ? '' : (sc.bgmCue || 'Subtle cinematic atmospheric underscore.');
-      const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', cleanSfx ? 'SFX: ' + cleanSfx : '', cleanBgm ? 'BGM: ' + cleanBgm : '', sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
+      const vp = (sc.videoPrompt || '').trim();
+      const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, one continuous shot, no cuts` : vp;
+      const vidTxt = [vpSafe, sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', cleanSfx ? 'SFX: ' + cleanSfx : '', cleanBgm ? 'BGM: ' + cleanBgm : '', sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
       copyText(vidTxt);
       showToast(`Scene ${String(idx + 1).padStart(2, '0')} Video Prompt copied!`);
     };
@@ -2194,6 +2230,7 @@
           body: JSON.stringify({
             imagesOnly: true,
             forceRegen: Boolean(document.getElementById('force-regen-batch')?.checked),
+            gridMode: Boolean(document.getElementById('grid-mode-batch')?.checked),
             batchStart: start,
             batchEnd: end,
             language: state.lang,
@@ -2266,6 +2303,100 @@
       showToast(state.lang === 'ml' ? 'YouTube ചാപ്റ്ററുകൾ കോപ്പി ചെയ്തു!' : 'YouTube Chapters copied!');
     });
 
+
+    // Project Backup & Restore (.json)
+    document.getElementById('backup-proj-btn')?.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(state.projectTitle || 'cinemaforge-project').replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+      a.click();
+      showToast('Project Backup downloaded!');
+    });
+    document.getElementById('restore-proj-input')?.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (!parsed || !Array.isArray(parsed.scenes)) throw new Error('Invalid project file');
+        state = parsed;
+        saveState();
+        renderAll();
+        showDoneModal('🎉 പ്രോജക്റ്റ് റീസ്റ്റോർ ചെയ്തു!', `${state.projectTitle || 'Movie'} (${state.scenes.length} സീനുകൾ) തിരികെ ലോഡ് ചെയ്തു.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+      e.target.value = '';
+    });
+
+    // 2x2 Storyboard Grid Prompt & Client-Side Auto-Crop Uploader
+    document.getElementById('copy-grid-prompt-btn')?.addEventListener('click', () => {
+      const val = document.getElementById('grid-chunk-select')?.value || '';
+      const [sNum, eNum] = val.split('-').map(Number);
+      if (!sNum || !eNum) return showToast('ആദ്യം Step 1-ൽ സീനുകൾ ഉണ്ടാക്കുക.');
+      const labels = ['Top-Left', 'Top-Right', 'Bottom-Left', 'Bottom-Right'];
+      const chunk = [];
+      for (let k = sNum; k <= eNum; k++) chunk.push({ num: k, sc: state.scenes[k - 1] || {} });
+      const hay = chunk.map((x) => [x.sc.imagePrompt, x.sc.dialogue, x.sc.title].filter(Boolean).join(' ')).join(' ').toLowerCase();
+      const chars = (state.continuityBible?.characters || []).filter((c) => {
+        const aliases = [c.name, c.sheetName].filter(Boolean).map((z) => z.toLowerCase());
+        return aliases.some((a) => hay.includes(a));
+      });
+      const charLock = chars.length
+        ? 'CHARACTERS (FACE, HAIR & SKIN TONE MUST BE 100% IDENTICAL TO ATTACHED REFERENCE IMAGE IN ALL 4 PANELS): ' +
+          chars.map((c) => `${c.sheetName || c.name} (${c.appearance || ''})`).join('; ') + '. '
+        : '';
+      const panels = chunk.map((x, idx) => {
+        const w = (x.sc.wardrobe || '').trim();
+        return `${labels[idx]} Panel (Scene ${String(x.num).padStart(2,'0')}): ${x.sc.imagePrompt || x.sc.title || ''}${w ? `, wearing ${w}` : ''}`;
+      }).join('\n');
+      const prompt = `Create a 16:9 2x2 4-panel cinematic storyboard grid separated by thin clean black divider lines. STRICTLY NO text, NO numbers, NO labels anywhere on the image.\n${charLock}${panels}\nARRI Alexa 65 photorealistic 8k.`;
+      copyText(prompt);
+      showToast(`2x2 Grid Prompt (Scenes ${sNum}–${eNum}) copied!`);
+    });
+
+    document.getElementById('upload-grid-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const val = document.getElementById('grid-chunk-select')?.value || '';
+      const [sNum, eNum] = val.split('-').map(Number);
+      if (!sNum || !eNum) return;
+      showToast(`⏳ 2x2 Grid മുറിച്ച് Scenes ${sNum}–${eNum} അപ്‌ലോഡ് ചെയ്യുന്നു...`);
+      try {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+        const w = img.naturalWidth, h = img.naturalHeight;
+        const mx = Math.round(w * 0.015), my = Math.round(h * 0.015);
+        const boxes = [
+          [mx, my, Math.floor(w / 2) - mx * 2, Math.floor(h / 2) - my * 2],
+          [Math.floor(w / 2) + mx, my, Math.floor(w / 2) - mx * 2, Math.floor(h / 2) - my * 2],
+          [mx, Math.floor(h / 2) + my, Math.floor(w / 2) - mx * 2, Math.floor(h / 2) - my * 2],
+          [Math.floor(w / 2) + mx, Math.floor(h / 2) + my, Math.floor(w / 2) - mx * 2, Math.floor(h / 2) - my * 2]
+        ];
+        const count = Math.min(4, eNum - sNum + 1);
+        for (let k = 0; k < count; k++) {
+          const [sx, sy, sw, sh] = boxes[k];
+          const canvas = document.createElement('canvas');
+          canvas.width = 1280;
+          canvas.height = 720;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 1280, 720);
+          const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+          const fname = `${String(sNum + k).padStart(2, '0')}_ref.png`;
+          const fd = new FormData();
+          fd.append('filename', fname);
+          fd.append('image', blob, fname);
+          const upRes = await fetch('/api/upload-ref-image', { method: 'POST', body: fd });
+          if (!upRes.ok) throw new Error(`Failed uploading ${fname}`);
+        }
+        renderBatchUI();
+        showDoneModal('🎉 2x2 Grid Auto-Crop പൂർത്തിയായി!', `Scenes ${sNum}–${sNum + count - 1} എന്നീ ${count} ചിത്രങ്ങളും കൃത്യമായി മുറിച്ച് സേവ് ചെയ്തു!`);
+      } catch (err) {
+        showToast(err.message || 'Grid upload failed');
+      }
+      e.target.value = '';
+    });
   </script>
   <div id="done-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-emerald-500/50 p-5 text-center space-y-3 shadow-2xl">
