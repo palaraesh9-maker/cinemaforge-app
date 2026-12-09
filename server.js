@@ -702,6 +702,29 @@ app.get('/api/uploaded-assets', async (req, res) => {
 });
 
 
+app.post('/api/upload-ref-image', upload.single('image'), async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  const rawName = String(req.body?.filename || '').replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!ghToken || !req.file || !rawName) return res.status(400).json({ error: 'Missing image or filename.' });
+  const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
+  try {
+    const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/ref_images/${rawName}`;
+    let sha;
+    const existing = await fetch(fileUrl, { headers });
+    if (existing.ok) sha = (await existing.json()).sha;
+    const putRes = await fetch(fileUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ message: `Upload ref image ${rawName}`, content: req.file.buffer.toString('base64'), ...(sha ? { sha } : {}) })
+    });
+    if (!putRes.ok) throw new Error('GitHub ref upload failed');
+    res.json({ status: 'uploaded', filename: rawName });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/ref-images', async (req, res) => {
   const ghToken = process.env.GITHUB_TOKEN;
   const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
