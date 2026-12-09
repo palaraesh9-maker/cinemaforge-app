@@ -346,12 +346,13 @@ Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scen
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
+- REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
-- Include specific background score in bgmCue (instruments, mood, tempo; use "Silent audio — no BGM" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
+- Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
 - Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion".
 Return ONLY valid JSON:
 {
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
+  "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
     const part2 = await callAI(promptPart2, language);
