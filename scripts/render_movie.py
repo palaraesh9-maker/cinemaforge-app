@@ -31,6 +31,7 @@ sheets_only = bool(job.get('sheetsOnly', False))
 batch_start = max(1, int(job.get('batchStart', 1)))
 batch_end = min(len(scenes), int(job.get('batchEnd', len(scenes) or 52)))
 force_regen = bool(job.get('forceRegen', False))
+grid_mode = bool(job.get('gridMode', False))
 
 gh_repo = job.get('ghRepo', 'palaraesh9-maker/cinemaforge-app')
 char_entries = []
@@ -279,36 +280,90 @@ if not images_only or batch_start <= 1:
             fetch_scene_image(prompt, p, 500 + i, pr.get('name', 'Prop'))
         ref_files.append(p)
 
+def split_2x2_grid(grid_path, out_paths):
+    try:
+        im = Image.open(grid_path).convert('RGB')
+        w, h = im.size
+        mx, my = int(w * 0.015), int(h * 0.015)
+        boxes = [
+            (mx, my, w // 2 - mx, h // 2 - my),
+            (w // 2 + mx, my, w - mx, h // 2 - my),
+            (mx, h // 2 + my, w // 2 - mx, h - my),
+            (w // 2 + mx, h // 2 + my, w - mx, h - my),
+        ]
+        for idx_b, out_p in enumerate(out_paths[:4]):
+            crop = im.crop(boxes[idx_b]).resize((1280, 720), Image.Resampling.LANCZOS)
+            crop.save(out_p, format='PNG')
+        return True
+    except Exception as e:
+        print('Grid split err:', e)
+        return False
+
 if images_only:
     if not sheets_only:
-        retry_queue = []
-        for idx in range(batch_start - 1, batch_end):
-            sc = scenes[idx]
-            num = f"{idx + 1:02d}"
-            title = sc.get('title', f'Scene {num}')
-            frame_path = f"output/reference_images/{num}_ref.png"
-            is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
-            if is_bookend:
-                sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
-                heading = project_title if idx == 0 else title
-                make_title_card(frame_path, heading, sub)
-            else:
-                if not force_regen and os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
-                    print(f"Skipping already-good image: {frame_path}")
-                else:
-                    matched_chars = find_scene_chars(sc)
-                    ref_urls = [c['raw_url'] for c in matched_chars if os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
-                    prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}", sc)
-                    ok = fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}", ref_urls=ref_urls)
-                    if not ok:
-                        retry_queue.append((idx, sc, frame_path, prompt, ref_urls, f"{num}. {title}"))
-            ref_files.append(frame_path)
+        if grid_mode:
+            indices = [i for i in range(batch_start - 1, batch_end) if not (i == len(scenes) - 1 or 'end credit' in scenes[i].get('title', '').lower())]
+            for g_start in range(0, len(indices), 4):
+                chunk = indices[g_start:g_start + 4]
+                out_paths = [f"output/reference_images/{i+1:02d}_ref.png" for i in chunk]
+                if not force_regen and all(os.path.exists(op) and os.path.getsize(op) > 60000 for op in out_paths):
+                    ref_files.extend(out_paths)
+                    continue
+                chunk_chars = []
+                for ci in chunk:
+                    for ch_e in find_scene_chars(scenes[ci]):
+                        if ch_e not in chunk_chars:
+                            chunk_chars.append(ch_e)
+                ref_urls = [c['raw_url'] for c in chunk_chars if os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
+                panel_labels = ['Top-Left', 'Top-Right', 'Bottom-Left', 'Bottom-Right']
+                panel_desc = '; '.join([
+                    f"{panel_labels[k]}: {apply_continuity_lock(scenes[ci].get('imagePrompt') or scenes[ci].get('title', ''), scenes[ci])}"
+                    for k, ci in enumerate(chunk)
+                ])
+                grid_prompt = f"2x2 cinematic 4-panel storyboard grid, 4 equal 16:9 panels separated by thin black lines, NO text, NO labels, NO numbers, IDENTICAL character face, hair and skin tone across all 4 panels. {panel_desc}"
+                grid_tmp = f"output/reference_images/_grid_{chunk[0]+1:02d}.png"
+                if fetch_scene_image(grid_prompt, grid_tmp, 8000 + chunk[0], '2x2 Grid', ref_urls=ref_urls):
+                    if split_2x2_grid(grid_tmp, out_paths):
+                        try: os.remove(grid_tmp)
+                        except Exception: pass
+                        ref_files.extend(out_paths)
+                        continue
+                # Fallback to individual if grid fails
+                for ci, op in zip(chunk, out_paths):
+                    sc_i = scenes[ci]
+                    pr_i = apply_continuity_lock(sc_i.get('imagePrompt') or sc_i.get('title', ''), sc_i)
+                    fetch_scene_image(pr_i, op, 2000 + ci, f"{ci+1:02d}. {sc_i.get('title','')}", ref_urls=ref_urls)
+                    ref_files.append(op)
+        retry_queue = [] if not grid_mode else []
+        if not grid_mode:
 
-        if retry_queue:
-            print(f"Retrying {len(retry_queue)} fallback scene(s) after cooldown...")
-            time.sleep(8)
-            for idx, sc, frame_path, prompt, ref_urls, fb in retry_queue:
-                fetch_scene_image(prompt, frame_path, 5000 + idx, fb, ref_urls=ref_urls)
+            for idx in range(batch_start - 1, batch_end):
+                sc = scenes[idx]
+                num = f"{idx + 1:02d}"
+                title = sc.get('title', f'Scene {num}')
+                frame_path = f"output/reference_images/{num}_ref.png"
+                is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
+                if is_bookend:
+                    sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
+                    heading = project_title if idx == 0 else title
+                    make_title_card(frame_path, heading, sub)
+                else:
+                    if not force_regen and os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
+                        print(f"Skipping already-good image: {frame_path}")
+                    else:
+                        matched_chars = find_scene_chars(sc)
+                        ref_urls = [c['raw_url'] for c in matched_chars if os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
+                        prompt = apply_continuity_lock(sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}", sc)
+                        ok = fetch_scene_image(prompt, frame_path, 2000 + idx, f"{num}. {title}", ref_urls=ref_urls)
+                        if not ok:
+                            retry_queue.append((idx, sc, frame_path, prompt, ref_urls, f"{num}. {title}"))
+                ref_files.append(frame_path)
+
+            if retry_queue:
+                print(f"Retrying {len(retry_queue)} fallback scene(s) after cooldown...")
+                time.sleep(8)
+                for idx, sc, frame_path, prompt, ref_urls, fb in retry_queue:
+                    fetch_scene_image(prompt, frame_path, 5000 + idx, fb, ref_urls=ref_urls)
 
     with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
         for rf in sorted(os.listdir('output/reference_images')):
