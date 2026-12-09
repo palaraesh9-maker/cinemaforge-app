@@ -142,7 +142,7 @@ def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
     # Tier 1: Image-to-Image Character Consistency via Pollinations Kontext when uploaded character image exists
     if ref_urls:
         ref_url = ref_urls[0]
-        kontext_prompt = f"Using the EXACT same person (identical face, hairstyle, and skin tone from the reference image; wear the outfit described in the scene prompt), generate this 16:9 cinematic movie still: {clean_prompt}"
+        kontext_prompt = f"Using the EXACT same person (identical face, hairstyle, skin tone, and fully clothed in appropriate casual/scene attire) from the reference image, generate this 16:9 cinematic movie still: {clean_prompt}"
         enc_k = urllib.parse.quote(kontext_prompt[:750])
         enc_ref = urllib.parse.quote(ref_url, safe='')
         k_url = (
