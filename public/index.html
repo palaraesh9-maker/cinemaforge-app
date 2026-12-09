@@ -232,6 +232,10 @@
           <button type="button" id="gen-refs-btn" class="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
             🖼️ Generate Batch (10 Images)
           </button>
+          <label class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer">
+            <input id="force-regen-batch" type="checkbox" class="accent-amber-500" />
+            <span>🔄 Force Regenerate Batch</span>
+          </label>
           <button type="button" id="check-refs-btn" class="px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
             🔄 Check Images Status
           </button>
@@ -2092,6 +2096,10 @@
               <span class="hidden text-[11px] text-slate-500">⏳ മുകളിൽ Generate Batch അമർത്തുക</span>
               <div class="flex flex-wrap gap-1.5">
                 <a href="/api/ref-image/${num}_ref.png" download="${num}_ref.png" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">⬇ Save ${num}_ref.png</a>
+                <button type="button" onclick="window._copyBatchImg(${sceneIdx})" class="px-2.5 py-1 rounded bg-purple-500/20 hover:bg-purple-500/40 text-purple-300 text-[11px] font-semibold cursor-pointer">🖼️ Copy Image Prompt</button>
+                <label class="px-2.5 py-1 rounded bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300 text-[11px] font-semibold cursor-pointer">
+                  📤 Upload Ref <input type="file" accept="image/*" class="hidden" onchange="window._uploadCastRef(this, '${num}_ref.png', 'Scene ${num}'); setTimeout(renderBatchUI, 800);" />
+                </label>
                 <button type="button" onclick="window._copyBatchVid(${sceneIdx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer">📋 Copy Video Prompt</button>
                 <button type="button" onclick="window._openFlowWithPrompt(${sceneIdx})" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer">🚀 Flow ↗</button>
                 <label class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
@@ -2105,6 +2113,23 @@
       }).join('');
     }
     window._selectBatch = (b) => { currentBatchIdx = b; renderBatchUI(); };
+    window._copyBatchImg = (idx) => {
+      const sc = state.scenes?.[idx];
+      if (!sc) return;
+      const hay = [sc.imagePrompt, sc.videoPrompt, sc.dialogue, sc.title].filter(Boolean).join(' ').toLowerCase();
+      const chars = (state.continuityBible?.characters || []).filter((c) => {
+        const aliases = [c.name, c.sheetName].filter(Boolean).map((x) => x.toLowerCase());
+        return aliases.some((a) => hay.includes(a));
+      });
+      const lock = chars.length
+        ? 'Using the EXACT same person (identical face, hairstyle, skin tone, and outfit) from the attached reference image — ' +
+          chars.map((c) => `${c.sheetName || c.name} (${[c.appearance, c.outfit].filter(Boolean).join(', ')})`).join('; ') + ': '
+        : '';
+      const txt = `${lock}${sc.imagePrompt || ''}, 16:9 cinematic film still, photorealistic 8k, no text, no watermark`;
+      copyText(txt);
+      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Image Prompt copied!`);
+    };
+
     window._copyBatchVid = (idx) => {
       const sc = state.scenes[idx] || {};
       const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', 'BGM: ' + (sc.bgmCue || 'Subtle cinematic atmospheric underscore.'), sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
@@ -2159,6 +2184,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             imagesOnly: true,
+            forceRegen: Boolean(document.getElementById('force-regen-batch')?.checked),
             batchStart: start,
             batchEnd: end,
             language: state.lang,
@@ -2172,12 +2198,17 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to start');
-        box.innerHTML = `<p class="text-amber-300 font-semibold">⏳ Batch ${start}–${end} നിർമ്മാണം തുടങ്ങി... പൂർത്തിയാകുമ്പോൾ തനിയെ മെസ്സേജ് ബോക്സ് വരും!</p>`;
+        const startedAt = Date.now();
+        box.innerHTML = `<p class="text-amber-300 font-semibold">⏳ Batch ${start}–${end} നിർമ്മാണം തുടങ്ങി... (0s) പൂർത്തിയാകുമ്പോൾ തനിയെ മെസ്സേജ് ബോക്സ് വരും!</p>`;
         if (window._refsPollTimer) clearInterval(window._refsPollTimer);
         window._refsPollTimer = setInterval(async () => {
+          const sec = Math.round((Date.now() - startedAt) / 1000);
           try {
             const stRes = await fetch('/api/render-status');
             const stData = await stRes.json();
+            if (stData.runStatus !== 'completed') {
+              box.innerHTML = `<p class="text-amber-300 font-semibold">⏳ Batch ${start}–${end} നിർമ്മാണത്തിലാണ് (${sec}s)... ${stData.runUrl ? `<a href="${stData.runUrl}" target="_blank" class="underline text-sky-400">GitHub Actions കാണുക</a>` : ''}</p>`;
+            }
             if (stData.runStatus === 'completed') {
               clearInterval(window._refsPollTimer);
               document.getElementById('check-refs-btn')?.click();
