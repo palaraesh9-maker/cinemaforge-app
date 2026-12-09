@@ -1,6 +1,6 @@
 {
   "imagesOnly": true,
-  "forceRegen": false,
+  "forceRegen": true,
   "batchStart": 21,
   "batchEnd": 30,
   "language": "ml",
