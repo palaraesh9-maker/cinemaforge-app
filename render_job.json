@@ -1,8 +1,7 @@
 {
   "imagesOnly": true,
-  "sheetsOnly": true,
-  "batchStart": 1,
-  "batchEnd": 1,
+  "batchStart": 11,
+  "batchEnd": 20,
   "language": "ml",
   "projectTitle": "നിയമത്തിന്റെ വഴിയിൽ",
   "projectGenre": "Dramatic Thriller",
