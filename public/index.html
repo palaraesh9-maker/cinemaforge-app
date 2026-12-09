@@ -2091,6 +2091,10 @@
               <span class="text-xs font-bold text-amber-300">Scene ${num}: ${sc.title || ''}</span>
               <span class="text-[10px] text-slate-400">${sc.continuityMode || 'Character Lock'}</span>
             </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400 shrink-0">👕 ഡ്രസ്സ്:</span>
+              <input type="text" value="${(sc.wardrobe||'').replace(/"/g,'&quot;')}" placeholder="പുതിയ ദിവസത്തെ ഡ്രസ്സ് (ഉദാ: light blue shirt / maroon kurti)" onchange="state.scenes[${sceneIdx}].wardrobe=this.value;" class="w-full rounded bg-slate-900 border border-slate-800 px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+            </div>
             <div class="flex flex-wrap items-center gap-3">
               <img src="/api/ref-image/${num}_ref.png?t=${cacheBust}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" class="w-32 h-20 object-cover rounded border border-slate-700" alt="Scene ${num}" />
               <span class="hidden text-[11px] text-slate-500">⏳ മുകളിൽ Generate Batch അമർത്തുക</span>
@@ -2121,10 +2125,13 @@
         const aliases = [c.name, c.sheetName].filter(Boolean).map((x) => x.toLowerCase());
         return aliases.some((a) => hay.includes(a));
       });
+      const w = (sc.wardrobe || '').trim();
+      const hasOutfit = Boolean(w) || /(wearing|shirt|kurti|kurta|saree|suit|blazer|hoodie|jacket|dress|coat)/i.test(sc.imagePrompt || '');
       const lock = chars.length
-        ? 'Using the EXACT same person (identical face, hairstyle, skin tone, and outfit) from the attached reference image — ' +
-          chars.map((c) => `${c.sheetName || c.name} (${[c.appearance, c.outfit].filter(Boolean).join(', ')})`).join('; ') + ': '
-        : '';
+        ? 'Using the EXACT same person (identical face, hairstyle, skin tone) from the attached reference image — ' +
+          chars.map((c) => `${c.sheetName || c.name} (${[c.appearance, hasOutfit ? '' : c.outfit].filter(Boolean).join(', ')})`).join('; ') +
+          (w ? `, wearing ${w}` : '') + ': '
+        : (w ? `Wearing ${w}: ` : '');
       const txt = `${lock}${sc.imagePrompt || ''}, 16:9 cinematic film still, photorealistic 8k, no text, no watermark`;
       copyText(txt);
       showToast(`Scene ${String(idx + 1).padStart(2, '0')} Image Prompt copied!`);
@@ -2132,7 +2139,9 @@
 
     window._copyBatchVid = (idx) => {
       const sc = state.scenes[idx] || {};
-      const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', 'BGM: ' + (sc.bgmCue || 'Subtle cinematic atmospheric underscore.'), sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
+      const cleanSfx = /silent audio|no bgm/i.test(sc.sfx || '') ? 'Soft natural ambient room tone' : (sc.sfx || '');
+      const cleanBgm = /silent audio|no bgm/i.test(sc.bgmCue || '') ? '' : (sc.bgmCue || 'Subtle cinematic atmospheric underscore.');
+      const vidTxt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', cleanSfx ? 'SFX: ' + cleanSfx : '', cleanBgm ? 'BGM: ' + cleanBgm : '', sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
       copyText(vidTxt);
       showToast(`Scene ${String(idx + 1).padStart(2, '0')} Video Prompt copied!`);
     };
