@@ -158,18 +158,12 @@
       </div>
     </section>
 
-    <!-- DEDICATED TAB: CAST & PROPS IMAGE STUDIO (GENERATE + UPLOAD) -->
+    <!-- DEDICATED TAB: CAST & PROPS PROMPT & UPLOAD STUDIO -->
     <section id="tab-castprops" class="tab-panel mt-6 space-y-6 hidden">
       <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold text-amber-300">🎭 കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ഇമേജ് സ്റ്റുഡിയോ</h2>
-          <p class="text-xs text-slate-400 mt-1">കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും ചിത്രങ്ങൾ പേരുകൾ സഹിതം ഇവിടെ ഉണ്ടാക്കുകയോ, നിങ്ങളുടെ സ്വന്തം ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യുകയോ ചെയ്യാം.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="tab-gen-cast-btn" class="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
-            🖼️ Generate Named Cast & Prop Images
-          </button>
-          <span id="tab-cast-status" class="text-xs text-slate-300"></span>
+          <h2 class="text-base font-semibold text-amber-300">🎭 കഥാപാത്രങ്ങളുടെയും പ്രോപ്പർട്ടികളുടെയും പ്രോംപ്റ്റ് &amp; അപ്‌ലോഡ് സ്റ്റുഡിയോ</h2>
+          <p class="text-xs text-slate-400 mt-1">കഥയിൽ പറഞ്ഞിരിക്കുന്ന കൃത്യമായ രൂപവും വസ്ത്രധാരണവും സഹിതമുള്ള Prompts ഇവിടെ നിന്ന് കോപ്പി ചെയ്ത് Google Flow / Whisk-ൽ ഇമേജ് ഉണ്ടാക്കി <strong>📤 Upload</strong> വഴി ഇവിടെത്തന്നെ അപ്‌ലോഡ് ചെയ്യാം (അല്ലെങ്കിൽ കയ്യിലുള്ള ചിത്രം നേരിട്ട് അപ്‌ലോഡ് ചെയ്യാം).</p>
         </div>
         <div id="tab-cast-gallery" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
@@ -1912,12 +1906,19 @@
     function renderCastGallery() {
       const gal = document.getElementById('cast-sheets-gallery');
       const tabGal = document.getElementById('tab-cast-gallery');
-      const chars = (state.continuityBible?.characters || []).map((c, i) => ({
-        label: c.name || `Character ${i+1}`,
-        role: 'Character',
-        file: `00A_Char_${String(i+1).padStart(2,'0')}.png`,
-        prompt: (c.sheetPrompt || `Full-body turnaround character sheet on plain neutral studio background of ${c.name || 'Character'}: ${c.appearance || ''}, ${c.outfit || ''}`) + ', ARRI Alexa 65, photorealistic 8k, no text, no watermark'
-      }));
+      const chars = (state.continuityBible?.characters || []).map((c, i) => {
+        const details = [c.appearance, c.outfit].filter(Boolean).join(', ');
+        const base = c.sheetPrompt || `Full-body turnaround character sheet on plain neutral grey studio background of ${c.name || 'Character'}, showing Front view, Back view, and one Close-up Face portrait, neutral expression, soft studio lighting`;
+        const full = details && !base.toLowerCase().includes(details.toLowerCase().slice(0, 12))
+          ? `${base}, exact character appearance & outfit: ${details}`
+          : base;
+        return {
+          label: c.name || `Character ${i+1}`,
+          role: 'Character',
+          file: `00A_Char_${String(i+1).padStart(2,'0')}.png`,
+          prompt: `${full}, ARRI Alexa 65, photorealistic 8k, no text, no watermark`
+        };
+      });
       const props = (state.continuityBible?.props || []).map((p, i) => ({
         label: p.name || `Prop ${i+1}`,
         role: 'Prop',
@@ -1961,11 +1962,6 @@
         showToast(err.message);
       }
     };
-    document.getElementById('tab-gen-cast-btn')?.addEventListener('click', () => {
-      const st = document.getElementById('tab-cast-status');
-      if (st) st.textContent = '⏳ ചിത്രങ്ങൾ തയ്യാറാക്കുന്നു...';
-      document.getElementById('gen-cast-sheets-btn')?.click();
-    });
     const _origRenderAll3 = renderAll;
     renderAll = function() { _origRenderAll3(); renderCastGallery(); };
     renderCastGallery();
