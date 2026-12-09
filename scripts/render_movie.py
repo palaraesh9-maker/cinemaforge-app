@@ -127,7 +127,7 @@ def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
     if ref_urls:
         ref_url = ref_urls[0]
         kontext_prompt = f"Using the EXACT same person (same face, hair, skin tone, and outfit) from the reference image, generate this 16:9 cinematic movie still: {clean_prompt}"
-        enc_k = urllib.parse.quote(kontext_prompt[:340])
+        enc_k = urllib.parse.quote(kontext_prompt[:750])
         enc_ref = urllib.parse.quote(ref_url, safe='')
         k_url = (
             f"https://gen.pollinations.ai/image/{enc_k}?model=kontext&image={enc_ref}&width=1280&height=720&seed={seed}"
@@ -170,7 +170,7 @@ def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
                     print(f'HF {hf_model} err:', e)
                     time.sleep(3)
 
-    encoded = urllib.parse.quote(clean_prompt[:320])
+    encoded = urllib.parse.quote(clean_prompt[:600])
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     if POLLINATIONS_KEY:
         headers['Authorization'] = f'Bearer {POLLINATIONS_KEY}'
