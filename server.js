@@ -407,7 +407,8 @@ app.post('/api/render-movie', async (req, res) => {
   const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
   if (!ghToken) return res.status(400).json({ error: 'GITHUB_TOKEN is not set in Render Environment.' });
   try {
-    const jobContent = Buffer.from(JSON.stringify(req.body || {}, null, 2)).toString('base64');
+    const jobPayload = { ...(req.body || {}), ghRepo };
+    const jobContent = Buffer.from(JSON.stringify(jobPayload, null, 2)).toString('base64');
     const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/render_job.json`;
     const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
     let sha;
