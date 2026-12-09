@@ -1,5 +1,6 @@
 {
   "imagesOnly": true,
+  "forceRegen": false,
   "batchStart": 11,
   "batchEnd": 20,
   "language": "ml",
@@ -1107,5 +1108,6 @@
     "title": "നിയമത്തിന്റെ വഴിയിൽ - Official Cinematic Short Film",
     "tags": "Malayalam short film, dramatic thriller, cinematic short, cinematic gaming story, Indie film, ARRI Alexa",
     "thumbnailConcept": "A tense closeup of Adarsh staring intensely at a glowing GPS route map in a dimly lit room, with neon city lights blurred in the background."
-  }
+  },
+  "ghRepo": "palaraesh9-maker/cinemaforge-app"
 }
