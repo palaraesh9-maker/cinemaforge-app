@@ -261,7 +261,7 @@
             <select id="grid-chunk-select" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-amber-300 font-semibold"></select>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" id="copy-grid-prompt-btn" class="px-3 py-2 rounded-lg bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-bold cursor-pointer">📋 Copy 2x2 Grid Prompt (4 Scenes)</button>
+            <button type="button" id="copy-2x2-grid-prompt-btn" class="px-3 py-2 rounded-lg bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-bold cursor-pointer">📋 Copy 2x2 Grid Prompt (4 Scenes)</button>
             <label class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer">
               🧩 Upload 2x2 Grid (Auto-Crop &amp; Save) <input id="upload-grid-input" type="file" accept="image/*" class="hidden" />
             </label>
@@ -2330,7 +2330,7 @@
     });
 
     // 2x2 Storyboard Grid Prompt & Client-Side Auto-Crop Uploader
-    document.getElementById('copy-grid-prompt-btn')?.addEventListener('click', () => {
+    document.getElementById('copy-2x2-grid-prompt-btn')?.addEventListener('click', () => {
       const val = document.getElementById('grid-chunk-select')?.value || '';
       const [sNum, eNum] = val.split('-').map(Number);
       if (!sNum || !eNum) return showToast('ആദ്യം Step 1-ൽ സീനുകൾ ഉണ്ടാക്കുക.');
