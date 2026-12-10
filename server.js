@@ -491,7 +491,7 @@ app.get('/api/youtube/auth-url', (req, res) => {
   if (!clientId) {
     return res.status(400).json({ error: 'Set YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in Render Environment to enable 1-click YouTube upload.' });
   }
-  const scope = encodeURIComponent('https://www.googleapis.com/auth/youtube.upload');
+  const scope = encodeURIComponent('https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube');
   const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
   res.json({ url });
 });
@@ -549,7 +549,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
   if (!accessToken) {
     return res.status(401).json({ error: 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' });
   }
-  const { title, description, tags, publishAt, videoUrl, thumbUrl } = req.body || {};
+  const { title, description, tags, publishAt, videoUrl, thumbUrl, playlistName } = req.body || {};
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
   try {
     const vidRes = await fetch(videoUrl);
@@ -608,6 +608,39 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
         }
       } catch (e) {}
     }
+    let playlistId = null;
+    let playlistTitle = (playlistName || '').trim();
+    if (playlistTitle) {
+      try {
+        const plListRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50', {
+          headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (plListRes.ok) {
+          const plData = await plListRes.json();
+          const existing = (plData.items || []).find((p) => (p.snippet?.title || '').trim().toLowerCase() === playlistTitle.toLowerCase());
+          if (existing) {
+            playlistId = existing.id;
+          } else {
+            const plCreateRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ snippet: { title: playlistTitle, description: 'AI Movies created with CinemaForge Studio' }, status: { privacyStatus: 'public' } })
+            });
+            if (plCreateRes.ok) {
+              const plCreated = await plCreateRes.json();
+              playlistId = plCreated.id;
+            }
+          }
+          if (playlistId) {
+            await fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId: upData.id } } })
+            });
+          }
+        }
+      } catch (plErr) { console.error('Playlist note:', plErr.message); }
+    }
     // Auto-cleanup temporary ref_images & uploaded_clips on GitHub after YouTube upload
     try {
       const ghToken = process.env.GITHUB_TOKEN;
@@ -631,7 +664,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
         }
       }
     } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
-    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, aiLabelSet: true, cleanedUp: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
+    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
