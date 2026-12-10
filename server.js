@@ -261,7 +261,7 @@ app.post('/api/generate-movie', async (req, res) => {
     }
 
     const targetLang = language === 'ml'
-      ? 'Malayalam (USE MALAYALAM UNICODE SCRIPT മലയാളം for spoken dialogue lines, projectTitle, logline, song lyrics, and youtube.title)'
+      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines, projectTitle, logline, song lyrics, and youtube.title — NEVER mix English words, parenthetical tags like (resolute), or other scripts inside spoken dialogue)'
       : 'English';
 
     const trendContext = pickedTrend
@@ -324,7 +324,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
   try {
     const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
-      ? 'Malayalam (USE MALAYALAM UNICODE SCRIPT മലയാളം for spoken dialogue lines)'
+      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; put emotion/acting cues in videoPrompt instead)'
       : 'English';
     const charSummary = (continuityBible?.characters || [])
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
