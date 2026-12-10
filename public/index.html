@@ -250,6 +250,9 @@
           <button type="button" id="next-batch-btn" class="px-3.5 py-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
             Next 10 ▶
           </button>
+          <button type="button" id="download-batch-zip-btn" class="px-3.5 py-2.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
+            📦 Download Batch (.zip)
+          </button>
         </div>
         <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
                 <div id="grid-studio-box" class="bg-slate-950 border border-purple-500/30 rounded-xl p-3.5 space-y-2.5">
@@ -2091,6 +2094,8 @@
       if (currentBatchIdx >= numBatches) currentBatchIdx = 0;
       const { start, end } = getBatchBounds();
       if (genBtn) genBtn.textContent = `🖼️ Generate Batch ${start}–${end} (10 Images)`;
+      const dlZipBtn = document.getElementById('download-batch-zip-btn');
+      if (dlZipBtn) dlZipBtn.textContent = `📦 Download ${start}–${end} (.zip)`;
       row.innerHTML = Array.from({ length: numBatches }, (_, b) => {
         const bs = b * 10 + 1;
         const be = Math.min(total, bs + 9);
@@ -2206,6 +2211,101 @@
         showToast(err.message);
       }
     };
+    function buildStoreZip(entries) {
+      const crcTable = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+      const crc32 = (u8) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+      const enc = new TextEncoder();
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const { name, data } of entries) {
+        const nb = enc.encode(name);
+        const crc = crc32(data);
+        const lh = new Uint8Array(30 + nb.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nb.length, true);
+        lh.set(nb, 30);
+        locals.push(lh, data);
+
+        const ch = new Uint8Array(46 + nb.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nb.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nb, 46);
+        centrals.push(ch);
+        offset += lh.length + data.length;
+      }
+      const cSize = centrals.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...locals, ...centrals, eocd], { type: 'application/zip' });
+    }
+    document.getElementById('download-batch-zip-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('download-batch-zip-btn');
+      const { start, end } = getBatchBounds();
+      if (!end) { showToast('ആദ്യം സീനുകൾ ഉണ്ടാക്കുക!'); return; }
+      const prevTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Packing ZIP...';
+      try {
+        const files = [];
+        const ts = Date.now();
+        for (let s = start; s <= end; s++) {
+          const fname = `${String(s).padStart(2, '0')}_ref.png`;
+          try {
+            const res = await fetch(`/api/ref-image/${fname}?t=${ts}`);
+            if (res.ok) {
+              const buf = new Uint8Array(await res.arrayBuffer());
+              if (buf.length > 1000) files.push({ name: fname, data: buf });
+            }
+          } catch {}
+        }
+        if (!files.length) {
+          showToast('ഈ ബാച്ചിൽ സേവ് ചെയ്യാൻ ഇമേജുകൾ ഒന്നും ലഭ്യമല്ല!');
+          return;
+        }
+        const zipBlob = buildStoreZip(files);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(zipBlob);
+        a.download = `CinemaForge_Batch_${String(start).padStart(2,'0')}-${String(end).padStart(2,'0')}_Refs.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        showToast(`✅ ${files.length} ഇമേജുകൾ ZIP ആയി ഡൗൺലോഡ് ചെയ്തു!`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevTxt;
+      }
+    });
     document.getElementById('next-batch-btn')?.addEventListener('click', () => {
       const numBatches = Math.max(1, Math.ceil((state.scenes.length || 0) / 10));
       currentBatchIdx = (currentBatchIdx + 1) % numBatches;
