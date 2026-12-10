@@ -2176,15 +2176,40 @@
       showToast(`Scene ${String(idx + 1).padStart(2, '0')} Image Prompt copied!`);
     };
 
+    function formatFlowDialogue(rawDlg) {
+      const d = (rawDlg || '').trim();
+      if (!d || /^none\s*\(/i.test(d)) return '';
+      // Extract speaker and spoken Malayalam line, stripping parenthetical English stage tags like (resolute)
+      const m = d.match(/^([^:("]+?)(?:\s*\([^)]*\))?:\s*"?(.+?)"?$/);
+      if (m) {
+        let spk = m[1].trim();
+        (state.continuityBible?.characters || []).forEach((c) => {
+          if (c.name && c.sheetName && spk.includes(c.name)) spk = c.sheetName;
+        });
+        const line = m[2].replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
+        if (!line) return '';
+        return `${spk} speaks in Malayalam: "${line}"`;
+      }
+      const cleanLine = d.replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
+      return cleanLine ? `Character speaks in Malayalam: "${cleanLine}"` : '';
+    }
     window._copyBatchVid = (idx) => {
       const sc = state.scenes[idx] || {};
       const cleanSfx = /silent audio|no bgm/i.test(sc.sfx || '') ? 'Soft natural ambient room tone' : (sc.sfx || '');
       const cleanBgm = /silent audio|no bgm/i.test(sc.bgmCue || '') ? '' : (sc.bgmCue || 'Subtle cinematic atmospheric underscore.');
       const vp = (sc.videoPrompt || '').trim();
       const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, one continuous shot, no cuts` : vp;
-      const vidTxt = [vpSafe, sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', cleanSfx ? 'SFX: ' + cleanSfx : '', cleanBgm ? 'BGM: ' + cleanBgm : '', sc.negativePrompt ? 'NEGATIVE: ' + sc.negativePrompt : ''].filter(Boolean).join('\n\n');
+      const dlgLine = formatFlowDialogue(sc.dialogue);
+      const negBase = (sc.negativePrompt || 'blurry, distorted face, shaky cam').trim();
+      const negSafe = /on-screen text|subtitles/i.test(negBase) ? negBase : `${negBase}, on-screen text, subtitles`;
+      const vidTxt = [
+        dlgLine ? `${vpSafe}. ${dlgLine}` : vpSafe,
+        cleanSfx ? 'SFX: ' + cleanSfx : '',
+        cleanBgm ? 'BGM: ' + cleanBgm : '',
+        'NEGATIVE: ' + negSafe
+      ].filter(Boolean).join('\n\n');
       copyText(vidTxt);
-      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Video Prompt copied!`);
+      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Flow Video Prompt copied!`);
     };
     window._openFlowWithPrompt = (idx) => {
       window._copyBatchVid(idx);
