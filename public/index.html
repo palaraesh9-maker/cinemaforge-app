@@ -527,6 +527,10 @@
             <label for="yt-schedule-time" class="block text-xs text-slate-400 mb-1">Schedule Publish Date & Time</label>
             <input id="yt-schedule-time" type="datetime-local" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
           </div>
+          <div>
+            <label for="yt-playlist-name" class="block text-xs text-slate-400 mb-1">YouTube Playlist (തനിയെ ഉണ്ടാക്കി ചേർക്കും)</label>
+            <input id="yt-playlist-name" type="text" value="CinemaForge AI Movies" placeholder="Playlist name (optional)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
+          </div>
           <div class="flex items-end">
             <button type="button" id="yt-upload-btn" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">📤 Upload & Schedule to YouTube</button>
           </div>
@@ -1722,13 +1726,14 @@
             description: state.projectLogline,
             tags: state.ytTags,
             publishAt: document.getElementById('yt-schedule-time').value,
+            playlistName: document.getElementById('yt-playlist-name')?.value?.trim() || '',
             videoUrl: mp4.url,
             thumbUrl: thumb ? thumb.url : ''
           })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
-        st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded & Scheduled! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`; showDoneModal('🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ 4K സിനിമയും തംബ്നെയിലും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
+        const plTxt = data.playlistId ? ` & Added to "${data.playlistTitle}"` : ''; st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded${plTxt}! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`; showDoneModal('🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ 4K സിനിമയും തംബ്നെയിലും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
       } catch (err) {
         st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
       }
