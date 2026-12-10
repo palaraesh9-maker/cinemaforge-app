@@ -1,5 +1,7 @@
 import asyncio
+import base64
 import glob
+import io
 import json
 import os
 import re
@@ -86,6 +88,8 @@ def apply_continuity_lock(prompt_text, sc=None):
     return f"{prompt_text}.{extra}" if extra else prompt_text
 HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
 POLLINATIONS_KEY = os.environ.get('POLLINATIONS_API_KEY', '').strip()
+CF_ACCOUNT_ID = os.environ.get('CF_ACCOUNT_ID', '').strip()
+CF_API_TOKEN = os.environ.get('CF_API_TOKEN', '').strip()
 
 def has_malayalam(text):
     return bool(re.search(r'[\u0D00-\u0D7F]', str(text or '')))
@@ -129,6 +133,37 @@ def make_title_card(filename, heading, subheading=''):
         draw.text((960, 580), subheading[:75], fill=(226, 232, 240), font=f_small, anchor='mm')
     img.save(filename)
 
+def generate_cloudflare_image(prompt, filename):
+    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+        return False
+    cf_url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    headers = {
+        'Authorization': f'Bearer {CF_API_TOKEN}',
+        'Content-Type': 'application/json'
+    }
+    try:
+        r = requests.post(cf_url, headers=headers, json={'prompt': prompt[:900], 'steps': 8}, timeout=75)
+        ctype = r.headers.get('content-type', '').lower()
+        img_bytes = None
+        if r.status_code == 200 and 'image' in ctype and len(r.content) > 8000:
+            img_bytes = r.content
+        elif r.status_code == 200 and 'json' in ctype:
+            data = r.json()
+            b64 = data.get('result', {}).get('image')
+            if b64:
+                img_bytes = base64.b64decode(b64)
+        if img_bytes:
+            im = Image.open(io.BytesIO(img_bytes)).convert('RGB')
+            im = im.resize((1280, 720), Image.Resampling.LANCZOS)
+            im.save(filename, format='PNG')
+            print(f"Cloudflare flux-1-schnell success: {filename}")
+            time.sleep(1.0)
+            return True
+        print(f"Cloudflare status={r.status_code} ctype={ctype}")
+    except Exception as e:
+        print("Cloudflare err:", e)
+    return False
+
 HF_MODELS = [
     'black-forest-labs/FLUX.1-schnell',
     'stabilityai/stable-diffusion-xl-base-1.0'
@@ -163,6 +198,11 @@ def fetch_scene_image(prompt, filename, seed, fallback_title, ref_urls=None):
             print(f"Kontext status={kr.status_code} len={len(kr.content)}")
         except Exception as e:
             print("Kontext err:", e)
+    # Tier 2: High-quality watermark-free Cloudflare Workers AI (flux-1-schnell)
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        if generate_cloudflare_image(clean_prompt, filename):
+            return True
+
     if HF_TOKEN:
         for hf_model in HF_MODELS:
             for hf_try in range(2):
