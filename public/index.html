@@ -2505,7 +2505,7 @@
       if (useStartFrame && vp && !/(starting frame|reference image)/i.test(vp)) {
         vp = `Use the attached last-frame image strictly as the starting frame, preserving exact lighting, background, positions, and wardrobe. ${vp}`;
       }
-      const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
+      const vpSafe = vp && !/(continuous shot|natural 8-second motion)/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
       const dlgLine = formatFlowDialogue(sc.dialogue, sc);
       const negBase = (sc.negativePrompt || 'blurry, distorted facial features, shaky cam').trim();
       const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator']
@@ -2528,7 +2528,7 @@
       window.open('https://labs.google/fx/tools/flow', '_blank');
     };
     window._lastFrameUrls = window._lastFrameUrls || {};
-    function autoCaptureLastFrame(file, num) {
+    function autoCaptureLastFrame(file, num, idx) {
       try {
         const url = URL.createObjectURL(file);
         const v = document.createElement('video');
@@ -2539,10 +2539,20 @@
             const c = document.createElement('canvas');
             c.width = v.videoWidth || 1280; c.height = v.videoHeight || 720;
             c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-            c.toBlob((blob) => {
+            c.toBlob(async (blob) => {
               if (blob) {
                 if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
                 window._lastFrameUrls[num] = URL.createObjectURL(blob);
+                const nextSc = state.scenes?.[idx + 1];
+                if (nextSc && /(frames|exact joint|extend)/i.test(nextSc.continuityMode || '')) {
+                  try {
+                    const nextNum = String(idx + 2).padStart(2, '0');
+                    const fd = new FormData();
+                    fd.append('filename', `${nextNum}_ref.png`);
+                    fd.append('image', new File([blob], `${nextNum}_ref.png`, { type: 'image/png' }));
+                    await fetch('/api/upload-ref-image', { method: 'POST', body: fd });
+                  } catch (e) {}
+                }
                 renderBatchUI();
               }
             }, 'image/png');
@@ -2554,7 +2564,7 @@
       const file = input.files?.[0];
       if (!file) return;
       const num = String(idx + 1).padStart(2, '0');
-      autoCaptureLastFrame(file, num);
+      autoCaptureLastFrame(file, num, idx);
       showToast(`⏳ Uploading ${num}_clip.mp4...`);
       try {
         const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
