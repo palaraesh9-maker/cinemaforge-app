@@ -253,6 +253,9 @@
           <button type="button" id="download-batch-zip-btn" class="px-3.5 py-2.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
             📦 Download Batch (.zip)
           </button>
+          <button type="button" id="polish-batch-btn" class="px-3.5 py-2.5 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
+            ✨ Polish Batch
+          </button>
         </div>
         <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
                 <div id="grid-studio-box" class="bg-slate-950 border border-purple-500/30 rounded-xl p-3.5 space-y-2.5">
@@ -2123,9 +2126,48 @@
 
 
     document.getElementById('copy-all-prompts-btn')?.addEventListener('click', () => {
-      const all = (state.scenes || []).map((s, i) => s.flowFormatted || `Scene ${String(i + 1).padStart(2, '0')}: ${s.title}\n${s.imagePrompt || ''}\n${s.videoPrompt || ''}`).join('\n\n==============================\n\n');
+      const all = (state.scenes || []).map((s, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        const pro = typeof buildProFlowPrompt === 'function' ? buildProFlowPrompt(i) : (s.flowFormatted || '');
+        return `Scene ${num}: ${s.title || ''}\nIMAGE PROMPT: ${s.imagePrompt || ''}\n\n${pro}`;
+      }).join('\n\n==============================\n\n');
       copyText(all);
-      showToast(state.lang === 'ml' ? 'മുഴുവൻ പ്രോംപ്റ്റുകളും കോപ്പി ചെയ്തു!' : 'All scene prompts copied!');
+      showToast(state.lang === 'ml' ? 'മുഴുവൻ പ്രോ പ്രോംപ്റ്റുകളും കോപ്പി ചെയ്തു!' : 'All Pro scene prompts copied!');
+    });
+
+    document.getElementById('polish-batch-btn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('polish-batch-btn');
+      const { start, end } = getBatchBounds();
+      if (!state.scenes?.length) return showToast('ആദ്യം സീനുകൾ ഉണ്ടാക്കുക!');
+      btn.disabled = true;
+      let done = 0;
+      const total = end - start + 1;
+      for (let idx = start - 1; idx < end; idx++) {
+        const sc = state.scenes[idx];
+        if (!sc) continue;
+        btn.textContent = `⏳ Polishing ${done + 1}/${total}...`;
+        try {
+          const res = await fetch('/api/polish-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scene: sc, continuityBible: state.continuityBible || {}, language: state.lang || 'ml' })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            if (data.imagePrompt) sc.imagePrompt = data.imagePrompt;
+            if (data.videoPrompt) sc.videoPrompt = data.videoPrompt;
+            if (data.dialogue) sc.dialogue = data.dialogue;
+            if (data.sfx) sc.sfx = data.sfx;
+            if (data.bgmCue) sc.bgmCue = data.bgmCue;
+            if (data.negativePrompt) sc.negativePrompt = data.negativePrompt;
+            done++;
+            saveState();
+          }
+        } catch (e) {}
+      }
+      btn.disabled = false;
+      renderBatchUI();
+      showToast(`✨ ${done}/${total} സീനുകൾ പ്രൊഫഷണൽ പ്രോംപ്റ്റുകളാക്കി!`);
     });
 
     document.getElementById('export-json-btn')?.addEventListener('click', () => {
@@ -2182,6 +2224,8 @@
       if (genBtn) genBtn.textContent = `🖼️ Generate Batch ${start}–${end} (10 Images)`;
       const dlZipBtn = document.getElementById('download-batch-zip-btn');
       if (dlZipBtn) dlZipBtn.textContent = `📦 Download ${start}–${end} (.zip)`;
+      const polBtn = document.getElementById('polish-batch-btn');
+      if (polBtn && !polBtn.disabled) polBtn.textContent = `✨ Polish ${start}–${end}`;
       row.innerHTML = Array.from({ length: numBatches }, (_, b) => {
         const bs = b * 10 + 1;
         const be = Math.min(total, bs + 9);
@@ -2209,12 +2253,18 @@
       cards.innerHTML = slice.map((sc, i) => {
         const sceneIdx = start - 1 + i;
         const num = String(sceneIdx + 1).padStart(2, '0');
-        const vidPrompt = [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : '', sc.sfx ? 'SFX: ' + sc.sfx : '', sc.bgmCue ? 'BGM: ' + sc.bgmCue : ''].filter(Boolean).join('\n\n');
+        const dlgClean = (sc.dialogue || '').replace(/^[^:]+:\s*/g, '').replace(/"/g, '').trim();
+        const dlgWords = dlgClean && !/^none\s*\(/i.test(dlgClean) ? dlgClean.split(/\s+/).filter(Boolean).length : 0;
+        const durHint = dlgWords > 0 && dlgWords <= 6 ? '⏱️ 4s/6s (or 8s Action-First)' : '⏱️ 8s • 720p';
+        const vidPrompt = typeof buildProFlowPrompt === 'function' ? buildProFlowPrompt(sceneIdx) : [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : ''].filter(Boolean).join('\n\n');
         return `
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-amber-300">Scene ${num}: ${sc.title || ''}</span>
-              <span class="text-[10px] text-slate-400">${sc.continuityMode || 'Character Lock'}</span>
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-emerald-300 font-semibold">${durHint}</span>
+                <span class="text-[10px] text-slate-400">${sc.continuityMode || 'Character Lock'}</span>
+              </div>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-[11px] text-slate-400 shrink-0">👕 ഡ്രസ്സ്:</span>
@@ -2230,13 +2280,19 @@
                   📤 Upload Ref <input type="file" accept="image/*" class="hidden" onchange="window._uploadCastRef(this, '${num}_ref.png', 'Scene ${num}'); setTimeout(renderBatchUI, 800);" />
                 </label>
                 <button type="button" onclick="window._copyBatchVid(${sceneIdx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold cursor-pointer">📋 Copy Video Prompt</button>
+                <button type="button" onclick="window._polishBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500/40 text-fuchsia-300 text-[11px] font-semibold cursor-pointer">✨ Polish</button>
+                <button type="button" onclick="window._editBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">✏️ Edit</button>
                 <button type="button" onclick="window._openFlowWithPrompt(${sceneIdx})" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer">🚀 Flow ↗</button>
+                <label class="px-2.5 py-1 rounded bg-teal-500/20 hover:bg-teal-500/40 text-teal-300 text-[11px] font-semibold cursor-pointer" title="Extract crisp last-frame PNG for next scene starting frame">
+                  🎞️ Last Frame <input type="file" accept="video/*" class="hidden" onchange="window._extractLastFrame(this, ${sceneIdx})" />
+                </label>
                 <label class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
                   📤 Upload Clip ${num} <input type="file" accept="video/mp4" class="hidden" onchange="window._uploadBatchClip(this, ${sceneIdx})" />
                 </label>
+                ${sceneIdx > 0 && window._lastFrameUrls?.[String(sceneIdx).padStart(2, '0')] ? `<a href="${window._lastFrameUrls[String(sceneIdx).padStart(2, '0')]}" download="scene_${String(sceneIdx).padStart(2, '0')}_last_frame.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 text-[11px] font-semibold">🎞️ Use Scene ${String(sceneIdx).padStart(2, '0')} Last Frame</a>` : ''}
               </div>
             </div>
-            <pre class="text-[10px] text-slate-400 bg-slate-900 rounded p-2 max-h-20 overflow-y-auto whitespace-pre-wrap">${vidPrompt.replace(/</g, '&lt;')}</pre>
+            <pre class="text-[10px] text-slate-300 bg-slate-900 rounded p-2 max-h-28 overflow-y-auto whitespace-pre-wrap">${vidPrompt.replace(/</g, '&lt;')}</pre>
           </div>
         `;
       }).join('');
@@ -2296,70 +2352,209 @@
       const joined = parts.join(', ');
       return joined.length > 180 ? joined.slice(0, 177).replace(/,?\s+\S*$/, '') + '...' : joined;
     }
+    function resolveCharAlias(name) {
+      let out = (name || '').trim();
+      (state.continuityBible?.characters || []).forEach((c) => {
+        if (c.name && c.sheetName && out.toLowerCase().includes(c.name.toLowerCase())) out = c.sheetName;
+      });
+      return out;
+    }
+    function findOtherPresentChars(activeSpeakers, scene) {
+      const hay = [scene?.characterSheets, scene?.imagePrompt, scene?.videoPrompt, scene?.title].filter(Boolean).join(' ').toLowerCase();
+      const activeLow = activeSpeakers.map((s) => s.toLowerCase());
+      return (state.continuityBible?.characters || []).filter((c) => {
+        const aliases = [c.name, c.sheetName].filter(Boolean).map((x) => x.toLowerCase());
+        const isActive = aliases.some((a) => activeLow.some((s) => s.includes(a) || a.includes(s)));
+        return !isActive && aliases.some((a) => hay.includes(a));
+      });
+    }
     function formatFlowDialogue(rawDlg, scene) {
       const d = (rawDlg || '').trim();
       if (!d || /^none\s*\(/i.test(d)) return '';
-      const m = d.match(/^([^:("]+?)(?:\s*\([^)]*\))?:\s*"?(.+?)"?$/);
-      if (m) {
-        let spk = m[1].trim();
-        (state.continuityBible?.characters || []).forEach((c) => {
-          if (c.name && c.sheetName && spk.includes(c.name)) spk = c.sheetName;
-        });
-        const line = m[2].replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
-        if (!line) return '';
-        const punctuated = /[.?!।]$/.test(line) ? line : `${line}.`;
+      // Support 2-speaker turn-order separated by newline or |
+      const chunks = d.split(/\n+|\s*\|\s*/).map((x) => x.trim()).filter(Boolean);
+      const parsedTurns = [];
+      for (const ch of chunks) {
+        const m = ch.match(/^([^:("]+?)(?:\s*\([^)]*\))?:\s*"?(.+?)"?$/);
+        if (m) {
+          const spk = resolveCharAlias(m[1]);
+          const line = m[2].replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
+          if (line) parsedTurns.push({ spk, line: /[.?!।]$/.test(line) ? line : `${line}.` });
+        }
+      }
+      if (parsedTurns.length >= 2) {
+        const t1 = parsedTurns[0];
+        const t2 = parsedTurns[1];
+        const s1 = getSpeakerSpec(t1.spk, scene);
+        const s2 = getSpeakerSpec(t2.spk, scene);
+        const v1 = inferSpeakerVoice(t1.spk);
+        const v2 = inferSpeakerVoice(t2.spk);
+        const tag1 = s1 ? `${t1.spk} (${s1})` : t1.spk;
+        const tag2 = s2 ? `${t2.spk} (${s2})` : t2.spk;
+        return `First, ${tag1} speaks aloud on-camera in a ${v1}: "${t1.line}" Then ${tag2} replies aloud on-camera in a ${v2}: "${t2.line}" Stop speaking after the second line — no extra dialogue, no narrator, no voiceover, no extra words.`;
+      }
+      if (parsedTurns.length === 1) {
+        const { spk, line } = parsedTurns[0];
+        const words = line.split(/\s+/).filter(Boolean).length;
         const voice = inferSpeakerVoice(spk);
         const spec = getSpeakerSpec(spk, scene);
         const spkTag = spec ? `${spk} (${spec})` : spk;
-        return `${spkTag} speaks aloud on-camera in a ${voice}: "${punctuated}" Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.`;
+        const others = findOtherPresentChars([spk], scene);
+        const listenerCue = others.length
+          ? ` Meanwhile, ${others.map((o) => o.sheetName || o.name).join(' and ')} listens attentively with natural subtle facial reactions and nods, keeping lips closed without speaking.`
+          : '';
+        const timingLead = words <= 6
+          ? `During the first 4 seconds, the characters move and react naturally without speaking; only in the final 3 seconds, ${spkTag} speaks aloud on-camera in a ${voice}: "${line}"`
+          : `${spkTag} speaks aloud on-camera in a ${voice}: "${line}"`;
+        return `${timingLead}${listenerCue} Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.`;
       }
       const cleanLine = d.replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
       const cleanPunct = cleanLine ? (/[.?!।]$/.test(cleanLine) ? cleanLine : `${cleanLine}.`) : '';
       return cleanPunct ? `Character speaks aloud on-camera in a natural Malayalam voice: "${cleanPunct}" Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.` : '';
     }
-    window._copyBatchVid = (idx) => {
-      const sc = state.scenes[idx] || {};
+    window._editBatchScene = (idx) => {
+      const sc = state.scenes?.[idx];
+      if (!sc) return;
+      const newVp = prompt(`Scene ${String(idx + 1).padStart(2, '0')} Video Action & Expressions:`, sc.videoPrompt || '');
+      if (newVp === null) return;
+      const newDlg = prompt(`Scene ${String(idx + 1).padStart(2, '0')} Dialogue (Speaker: "Malayalam"):`, sc.dialogue || '');
+      sc.videoPrompt = newVp.trim();
+      if (newDlg !== null) sc.dialogue = newDlg.trim();
+      saveState();
+      renderBatchUI();
+      showToast(`Scene ${String(idx + 1).padStart(2, '0')} updated!`);
+    };
+    window._polishBatchScene = async (idx) => {
+      const sc = state.scenes?.[idx];
+      if (!sc) return;
+      showToast(`⏳ Scene ${String(idx + 1).padStart(2, '0')} പ്രോംപ്റ്റ് പ്രൊഫഷണലായി മെച്ചപ്പെടുത്തുന്നു...`);
+      try {
+        const res = await fetch('/api/polish-prompt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scene: sc, continuityBible: state.continuityBible || {}, language: state.lang || 'ml' })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Polish failed');
+        if (data.imagePrompt) sc.imagePrompt = data.imagePrompt;
+        if (data.videoPrompt) sc.videoPrompt = data.videoPrompt;
+        if (data.dialogue) sc.dialogue = data.dialogue;
+        if (data.sfx) sc.sfx = data.sfx;
+        if (data.bgmCue) sc.bgmCue = data.bgmCue;
+        if (data.negativePrompt) sc.negativePrompt = data.negativePrompt;
+        saveState();
+        renderBatchUI();
+        showToast(`✨ Scene ${String(idx + 1).padStart(2, '0')} പ്രൊഫഷണൽ പ്രോംപ്റ്റ് റെഡി!`);
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    };
+    window._extractLastFrame = (input, idx) => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const num = String(idx + 1).padStart(2, '0');
+      showToast(`⏳ Scene ${num} അവസാന ഫ്രെയിം എടുക്കുന്നു...`);
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.src = url;
+      video.onloadedmetadata = () => {
+        const targetTime = Math.max(0, (video.duration || 1) - 0.08);
+        video.currentTime = targetTime;
+      };
+      video.onseeked = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 1280;
+          canvas.height = video.videoHeight || 720;
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (!blob) return showToast('❌ Frame capture failed');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `scene_${num}_last_frame.png`;
+            a.click();
+            showToast(`✅ scene_${num}_last_frame.png ഡൗൺലോഡ് ചെയ്തു! അടുത്ത സീനിൽ Starting Frame ആയി നൽകാം.`);
+          }, 'image/png');
+        } finally {
+          URL.revokeObjectURL(url);
+          input.value = '';
+        }
+      };
+      video.onerror = () => {
+        URL.revokeObjectURL(url);
+        input.value = '';
+        showToast('❌ വീഡിയോ ലോഡ് ചെയ്യാനായില്ല.');
+      };
+    };
+    function buildProFlowPrompt(idx) {
+      const sc = state.scenes?.[idx] || {};
       const cleanSfx = /silent audio|no bgm/i.test(sc.sfx || '') ? 'Soft natural ambient room tone' : (sc.sfx || '');
       const cleanBgm = /silent audio|no bgm/i.test(sc.bgmCue || '') ? '' : (sc.bgmCue || 'Subtle cinematic atmospheric underscore.');
       let vp = (sc.videoPrompt || '').trim().replace(/\boff[- ]?camera\b|\boff[- ]?screen\b/gi, 'on-camera');
-      // Ensure the opening action names the active character when dialogue exists (prevents Flow voice/speaker confusion)
       const dlgRaw = (sc.dialogue || '').trim();
       if (dlgRaw && !/^none\s*\(/i.test(dlgRaw)) {
-        let firstSpk = (dlgRaw.split(':')[0] || '').replace(/\([^)]*\)/g, '').trim();
-        (state.continuityBible?.characters || []).forEach((c) => {
-          if (c.name && c.sheetName && firstSpk.includes(c.name)) firstSpk = c.sheetName;
-        });
+        const firstSpk = resolveCharAlias((dlgRaw.split(':')[0] || '').replace(/\([^)]*\)/g, ''));
         if (firstSpk && vp && !vp.toLowerCase().includes(firstSpk.toLowerCase())) {
           vp = `${firstSpk} in the scene: ${vp}`;
         }
       }
       const useStartFrame = /(frames|exact joint|extend)/i.test(sc.continuityMode || '');
       if (useStartFrame && vp && !/(starting frame|reference image)/i.test(vp)) {
-        vp = `Use the attached reference image strictly as the starting frame. ${vp}`;
+        vp = `Use the attached last-frame image strictly as the starting frame, preserving exact lighting, background, positions, and wardrobe. ${vp}`;
       }
       const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
       const dlgLine = formatFlowDialogue(sc.dialogue, sc);
       const negBase = (sc.negativePrompt || 'blurry, distorted facial features, shaky cam').trim();
-      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue']
+      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator']
         .filter((t) => !negBase.toLowerCase().includes(t.toLowerCase()));
       const negSafe = extraNeg.length ? `${negBase}, ${extraNeg.join(', ')}` : negBase;
-      const vidTxt = [
-        dlgLine ? `${vpSafe}. ${dlgLine}` : vpSafe,
+      return [
+        `SCENE ACTION & CAMERA: ${vpSafe}`,
+        dlgLine ? `DIALOGUE: ${dlgLine}` : '',
         cleanSfx ? 'SFX: ' + cleanSfx : '',
         cleanBgm ? 'BGM: ' + cleanBgm : '',
         'NEGATIVE: ' + negSafe
       ].filter(Boolean).join('\n\n');
-      copyText(vidTxt);
-      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Flow Video Prompt copied!`);
+    }
+    window._copyBatchVid = (idx) => {
+      copyText(buildProFlowPrompt(idx));
+      showToast(`Scene ${String(idx + 1).padStart(2, '0')} Pro Flow Prompt copied!`);
     };
     window._openFlowWithPrompt = (idx) => {
       window._copyBatchVid(idx);
       window.open('https://labs.google/fx/tools/flow', '_blank');
     };
+    window._lastFrameUrls = window._lastFrameUrls || {};
+    function autoCaptureLastFrame(file, num) {
+      try {
+        const url = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+        v.onloadedmetadata = () => { v.currentTime = Math.max(0, (v.duration || 1) - 0.08); };
+        v.onseeked = () => {
+          try {
+            const c = document.createElement('canvas');
+            c.width = v.videoWidth || 1280; c.height = v.videoHeight || 720;
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+            c.toBlob((blob) => {
+              if (blob) {
+                if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
+                window._lastFrameUrls[num] = URL.createObjectURL(blob);
+                renderBatchUI();
+              }
+            }, 'image/png');
+          } finally { URL.revokeObjectURL(url); }
+        };
+      } catch (e) {}
+    }
     window._uploadBatchClip = async (input, idx) => {
       const file = input.files?.[0];
       if (!file) return;
       const num = String(idx + 1).padStart(2, '0');
+      autoCaptureLastFrame(file, num);
       showToast(`⏳ Uploading ${num}_clip.mp4...`);
       try {
         const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
