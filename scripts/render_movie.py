@@ -472,7 +472,7 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
         cmd += [
             '-i', src_clip,
             '-vf', vf_clip,
-            '-af', 'silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08',
+            '-af', 'silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08,areverse,afade=t=in:ss=0:d=0.12,areverse,loudnorm=I=-16:TP=-1.5:LRA=11',
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
             '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
         ]
@@ -508,7 +508,7 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
                     '-t', str(clip_dur),
                     '-vf', "scale=1920:1080,zoompan=z='min(zoom+0.0006,1.10)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill",
                     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
-                    '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-af', 'apad', '-shortest', clip_path
+                    '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-af', 'apad,loudnorm=I=-16:TP=-1.5:LRA=11', '-shortest', clip_path
                 ], check=True)
             else:
                 clip_dur = 8.0
@@ -565,7 +565,7 @@ subprocess.run([
     'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
     '-vf', vf_master,
     '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k', master_raw
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
 ], check=True)
 
 if os.path.exists('bgm.mp3'):
@@ -573,7 +573,7 @@ if os.path.exists('bgm.mp3'):
         'ffmpeg', '-y', '-i', master_raw, '-stream_loop', '-1', '-i', 'bgm.mp3',
         '-filter_complex', '[1:a]volume=0.16[bgm];[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]',
         '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
-        '-shortest', 'output/Full_Movie_4K.mp4'
+        '-movflags', '+faststart', '-shortest', 'output/Full_Movie_4K.mp4'
     ], check=True)
 
 probe = subprocess.check_output([
