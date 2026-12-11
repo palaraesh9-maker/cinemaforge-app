@@ -256,6 +256,9 @@
           <button type="button" id="polish-batch-btn" class="px-3.5 py-2.5 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
             ✨ Polish Batch
           </button>
+          <button type="button" id="export-queue-txt-btn" class="px-3.5 py-2.5 rounded-lg bg-teal-500/20 hover:bg-teal-500 text-teal-300 hover:text-slate-950 text-xs font-bold cursor-pointer">
+            📄 Export Queue (.txt)
+          </button>
         </div>
         <div id="refs-status-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2"></div>
                 <div id="grid-studio-box" class="bg-slate-950 border border-purple-500/30 rounded-xl p-3.5 space-y-2.5">
@@ -2133,6 +2136,24 @@
       }).join('\n\n==============================\n\n');
       copyText(all);
       showToast(state.lang === 'ml' ? 'മുഴുവൻ പ്രോ പ്രോംപ്റ്റുകളും കോപ്പി ചെയ്തു!' : 'All Pro scene prompts copied!');
+    });
+
+    document.getElementById('export-queue-txt-btn')?.addEventListener('click', () => {
+      const { start, end } = getBatchBounds();
+      if (!state.scenes?.length) return showToast('ആദ്യം സീനുകൾ ഉണ്ടാക്കുക!');
+      const lines = [];
+      for (let idx = start - 1; idx < end; idx++) {
+        const sc = state.scenes[idx];
+        if (!sc) continue;
+        const pro = typeof buildProFlowPrompt === 'function' ? buildProFlowPrompt(idx) : (sc.videoPrompt || '');
+        lines.push(`### SCENE ${String(idx + 1).padStart(2, '0')} (${sc.title || ''}) ###\n${pro.replace(/\n+/g, ' ')}`);
+      }
+      const blob = new Blob([lines.join('\n\n')], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `flow_queue_${start}_${end}.txt`;
+      a.click();
+      showToast(`📄 flow_queue_${start}_${end}.txt ഡൗൺലോഡ് ചെയ്തു! (Lemur Flow Extension-ൽ ഉപയോഗിക്കാം)`);
     });
 
     document.getElementById('polish-batch-btn')?.addEventListener('click', async () => {
