@@ -62,6 +62,7 @@ jobs:
             output/Thumbnail.png
             output/clips.zip
             output/Reference_Images_Numbered.zip
+            output/Shorts_Teaser_9x16.mp4
           retention-days: 7
           if-no-files-found: ignore
 
