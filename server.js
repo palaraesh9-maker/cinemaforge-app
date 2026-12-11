@@ -261,7 +261,7 @@ app.post('/api/generate-movie', async (req, res) => {
     }
 
     const targetLang = language === 'ml'
-      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines, projectTitle, logline, song lyrics, and youtube.title — NEVER mix English words, parenthetical tags like (resolute), or other scripts inside spoken dialogue)'
+      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines, projectTitle, logline, song lyrics, and youtube.title — use NATURAL EVERYDAY SPOKEN MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER mix English words, parenthetical tags like (resolute), or other scripts inside spoken dialogue; end every spoken quote with clean punctuation . ? !)'
       : 'English';
 
     const trendContext = pickedTrend
@@ -324,7 +324,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
   try {
     const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
-      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; put emotion/acting cues in videoPrompt instead)'
+      ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
     const charSummary = (continuityBible?.characters || [])
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
@@ -345,11 +345,11 @@ Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
-- Max 12-16 words per spoken dialogue line inside "..." with explicit speaker name & emotion.
+- Under 8 seconds (max 8-12 words) per spoken dialogue line inside "..." with explicit speaker name, natural conversational phrasing, and clean ending punctuation (NO parenthetical emotion tags like (resolute) inside dialogue, and NO off-camera/voiceover lines — every speaker must appear on-camera).
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
 - Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
-- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English with "zero rotation, zero orbit, and zero circular motion; controlled posture without spinning, strict clean dialogue start and end with zero filler humming, natural 8-second motion, one continuous shot, no cuts".
+- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts").
 Return ONLY valid JSON:
 {
   "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
@@ -363,6 +363,91 @@ Return ONLY valid JSON:
       flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
     }));
     res.json({ scenes: added });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/analyze-character-image', async (req, res) => {
+  try {
+    const { imageBase64, mimeType = 'image/jpeg', characterName = '', sheetName = '' } = req.body || {};
+    if (!imageBase64) return res.status(400).json({ error: 'No imageBase64 provided.' });
+    const prompt = `Analyze this character reference image for "${characterName || sheetName || 'Character'}".
+Return ONLY valid JSON with concise, accurate English visual specifications for Google Flow video prompts:
+{
+  "appearance": "concise physical description: age, gender, skin tone, face shape, hairstyle, facial hair, glasses/distinct marks, build (15-25 words max)",
+  "outfit": "exact visible clothing & colors (8-15 words max)",
+  "voiceProfile": "matching natural voice tone (e.g., Warm clear male Malayalam baritone, calm & firm)"
+}`;
+
+    const geminiKey = process.env.GEMINI_API_KEY;
+    const openRouterKey = process.env.OPENROUTER_API_KEY;
+    const errors = [];
+
+    if (geminiKey) {
+      for (const gMod of ['gemini-2.5-flash', 'gemini-3.5-flash-lite']) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
+          const response = await fetch(url, {
+            method: 'POST',
+            signal: AbortSignal.timeout(45000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: imageBase64 } }
+                ]
+              }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          const data = await response.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (response.ok && text) return res.json(extractJson(text));
+          errors.push(`Gemini(${gMod}): ${data.error?.message || response.status}`);
+        } catch (err) {
+          errors.push(`Gemini(${gMod}): ${err.message}`);
+        }
+      }
+    }
+
+    if (openRouterKey) {
+      const visionModels = ['google/gemma-3-27b-it:free', 'meta-llama/llama-3.2-11b-vision-instruct:free', 'openrouter/free'];
+      for (const modelId of visionModels) {
+        try {
+          const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            signal: AbortSignal.timeout(45000),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${openRouterKey}`,
+              'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
+              'X-Title': 'CinemaForge Studio'
+            },
+            body: JSON.stringify({
+              model: modelId,
+              messages: [{
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } }
+                ]
+              }],
+              max_tokens: 500
+            })
+          });
+          const data = await response.json();
+          const text = data.choices?.[0]?.message?.content;
+          if (response.ok && text) return res.json(extractJson(text));
+          errors.push(`OR(${modelId}): ${data.error?.message || response.status}`);
+        } catch (err) {
+          errors.push(`OR(${modelId}): ${err.message}`);
+        }
+      }
+    }
+
+    res.status(500).json({ error: errors.join(' | ') || 'No Vision API key configured.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
