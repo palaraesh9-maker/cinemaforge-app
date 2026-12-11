@@ -571,7 +571,7 @@ subprocess.run([
 if os.path.exists('bgm.mp3'):
     subprocess.run([
         'ffmpeg', '-y', '-i', master_raw, '-stream_loop', '-1', '-i', 'bgm.mp3',
-        '-filter_complex', '[1:a]volume=0.16[bgm];[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]',
+        '-filter_complex', '[0:a]asplit=2[voice][sc];[1:a]volume=0.28[bgm_base];[bgm_base][sc]sidechaincompress=threshold=0.02:ratio=6:attack=120:release=600[bgm_ducked];[voice][bgm_ducked]amix=inputs=2:duration=first:dropout_transition=2[aout]',
         '-map', '0:v:0', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
         '-movflags', '+faststart', '-shortest', 'output/Full_Movie_4K.mp4'
     ], check=True)
@@ -590,6 +590,23 @@ with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DE
     for r in ref_files:
         if os.path.exists(r):
             zf.write(r, os.path.basename(r))
+
+# Generate 9:16 Vertical YouTube Shorts / Reels Teaser (35s) from Full_Movie_4K.mp4
+try:
+    total_dur = get_audio_duration('output/Full_Movie_4K.mp4')
+    if total_dur >= 20.0:
+        teaser_start = min(max(8.0, total_dur * 0.45), max(0.0, total_dur - 36.0))
+        teaser_len = min(35.0, total_dur - teaser_start)
+        subprocess.run([
+            'ffmpeg', '-y', '-ss', str(round(teaser_start, 2)), '-t', str(round(teaser_len, 2)),
+            '-i', 'output/Full_Movie_4K.mp4',
+            '-filter_complex', '[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2[v]',
+            '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'output/Shorts_Teaser_9x16.mp4'
+        ], check=True)
+        print('Generated 9:16 Shorts Teaser!')
+except Exception as se:
+    print('Shorts Teaser skipped:', se)
 
 thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
 fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
