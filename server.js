@@ -345,7 +345,7 @@ Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
-- Under 8 seconds (max 8-12 words) per spoken dialogue line inside "..." with explicit speaker name, natural conversational phrasing, and clean ending punctuation (NO parenthetical emotion tags like (resolute) inside dialogue, and NO off-camera/voiceover lines — every speaker must appear on-camera).
+- Timing-matched spoken dialogue inside "..." (aim for 7-14 words in natural conversational Malayalam so it fills 5-7s of an 8s clip; if a short 3-6 word line is needed, explicitly write 4s of silent physical action first in videoPrompt and have the character speak in the final 3s). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and lips closed. If 2 characters exchange lines in one 8s clip, keep total words across both lines to 11-16 words with explicit turn order ("First, X speaks... Then Y replies..."). NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
 - Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
@@ -448,6 +448,39 @@ Return ONLY valid JSON with concise, accurate English visual specifications for 
     }
 
     res.status(500).json({ error: errors.join(' | ') || 'No Vision API key configured.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/polish-prompt', async (req, res) => {
+  try {
+    const { scene = {}, continuityBible = {}, language = 'ml' } = req.body || {};
+    const charSummary = (continuityBible?.characters || [])
+      .map((c) => `${c.name} (${c.sheetName || ''}): ${c.appearance || ''}, ${c.outfit || ''}, Voice: ${c.voiceProfile || ''}`)
+      .join(' | ');
+    const langRule = language === 'ml'
+      ? 'Natural everyday spoken Malayalam (സംസാരഭാഷ, pure Malayalam Unicode script only, 7-14 words total so it fills 5-7s of the 8s clip, clean ending punctuation . ? !)'
+      : 'Natural spoken English (10-16 words)';
+    const prompt = `Upgrade this single 8-second Google Flow movie scene to Hollywood director-grade detail.
+CHARACTERS: ${charSummary}
+CURRENT SCENE:
+Title: ${scene.title || ''}
+Wardrobe: ${scene.wardrobe || ''}
+Image Prompt: ${scene.imagePrompt || ''}
+Video Prompt: ${scene.videoPrompt || ''}
+Dialogue: ${scene.dialogue || ''}
+SFX: ${scene.sfx || ''}
+BGM: ${scene.bgmCue || ''}
+
+Rules:
+1. Keep the exact plot beat, characters, and wardrobe, but enrich videoPrompt with clear physical action, subtle micro-expressions, motivated lighting, and exact camera stability ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts"). Never use "off-camera".
+2. If 2 characters are in frame and 1 speaks, have the other listen attentively with subtle facial reactions and closed lips. If 2 speak in turn, keep combined words 11-16 words with clear turn order.
+3. Dialogue language: ${langRule}.
+Return ONLY valid JSON:
+{"imagePrompt":"string","videoPrompt":"string","dialogue":"string","sfx":"string","bgmCue":"string","negativePrompt":"string"}`;
+    const polished = await callAI(prompt, language);
+    res.json(polished);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
