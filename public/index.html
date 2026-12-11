@@ -1772,11 +1772,21 @@
       bibleBox.classList.remove('hidden');
       const charsHtml = (bible.characters || []).map((c, idx) => `
         <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
-          <p>• <b class="text-white">${c.name}</b> [${c.sheetName || c.role}]: ${c.appearance} — <i>${c.outfit}</i></p>
+          <div class="flex items-start gap-2.5">
+            ${c.refImagePreview ? `<img src="${c.refImagePreview}" alt="${c.name}" class="w-12 h-12 rounded-lg object-cover border border-amber-500/50 shrink-0">` : ''}
+            <div class="flex-1 min-w-0">
+              <p>• <b class="text-white">${c.name}</b> [${c.sheetName || c.role}]: <span class="text-slate-200">${c.appearance || ''}</span>${c.outfit ? ` — <i class="text-slate-300">${c.outfit}</i>` : ''}</p>
+            </div>
+          </div>
           ${c.voiceProfile ? `<p class="text-emerald-300">🎙️ Voice Profile: ${c.voiceProfile}</p>` : ''}
           ${c.sheetPrompt ? `<p class="text-amber-300">🖼️ 3-View Sheet Prompt: ${c.sheetPrompt}</p>` : ''}
           ${c.wardrobeSwapPrompt ? `<p class="text-sky-300">👕 Wardrobe Swap: ${c.wardrobeSwapPrompt}</p>` : ''}
           <div class="flex flex-wrap gap-1.5 pt-1">
+            <label class="px-2 py-0.5 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">
+              📸 Upload Image → Auto Spec
+              <input type="file" accept="image/*" class="hidden" onchange="window._analyzeCharImg(this, ${idx})">
+            </label>
+            <button type="button" onclick="window._editCharSpec(${idx})" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">✏️ Edit Spec</button>
             ${c.sheetPrompt ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].sheetPrompt);showToast('Sheet Prompt Copied!');" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy 3-View Sheet</button>` : ''}
             ${c.wardrobeSwapPrompt ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].wardrobeSwapPrompt);showToast('Wardrobe Swap Copied!');" class="px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy Wardrobe Swap</button>` : ''}
             ${c.voiceProfile ? `<button type="button" onclick="copyText(state.continuityBible.characters[${idx}].voiceProfile);showToast('Voice Profile Copied!');" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">📋 Copy Voice</button>` : ''}
@@ -1787,6 +1797,77 @@
       const propsHtml = (bible.props || []).map((p, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 text-slate-300"><span>🎒 <b>${p.name}</b>: ${p.refPrompt || ''}</span><button type="button" onclick="copyText(state.continuityBible.props[${idx}].refPrompt || '');showToast('Prop Ref Copied!');" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] cursor-pointer">📋 Copy</button></div>`).join('');
       bibleContent.innerHTML = charsHtml + (locsHtml ? `<div class="pt-1">${locsHtml}</div>` : '') + (propsHtml ? `<div class="pt-1">${propsHtml}</div>` : '');
     }
+
+    window._editCharSpec = (idx) => {
+      const ch = state.continuityBible?.characters?.[idx];
+      if (!ch) return;
+      const newApp = prompt(`${ch.name} (${ch.sheetName || ''}) - Visual Specification (Appearance):`, ch.appearance || '');
+      if (newApp === null) return;
+      const newOutfit = prompt(`${ch.name} - Default Outfit:`, ch.outfit || '');
+      ch.appearance = newApp.trim();
+      if (newOutfit !== null) ch.outfit = newOutfit.trim();
+      saveState();
+      renderContinuityBible(state.continuityBible);
+      showToast(`${ch.name} specification updated!`);
+    };
+
+    window._analyzeCharImg = async (input, idx) => {
+      const file = input.files?.[0];
+      const ch = state.continuityBible?.characters?.[idx];
+      if (!file || !ch) return;
+      showToast(`⏳ ${ch.name} ഇമേജ് പരിശോധിക്കുന്നു...`);
+      try {
+        const { base64, previewUrl } = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('File read failed'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image'));
+            img.onload = () => {
+              const maxDim = 900;
+              const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.round(img.width * scale));
+              c.height = Math.max(1, Math.round(img.height * scale));
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              const dataUrl = c.toDataURL('image/jpeg', 0.85);
+              // Tiny thumbnail for localStorage preview
+              const tScale = Math.min(1, 140 / Math.max(img.width, img.height));
+              const tc = document.createElement('canvas');
+              tc.width = Math.max(1, Math.round(img.width * tScale));
+              tc.height = Math.max(1, Math.round(img.height * tScale));
+              tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+              resolve({ base64: dataUrl.split(',')[1], previewUrl: tc.toDataURL('image/jpeg', 0.72) });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+        const res = await fetch('/api/analyze-character-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: base64,
+            mimeType: 'image/jpeg',
+            characterName: ch.name || '',
+            sheetName: ch.sheetName || ''
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Vision analysis failed');
+        if (data.appearance) ch.appearance = data.appearance.trim();
+        if (data.outfit) ch.outfit = data.outfit.trim();
+        if (data.voiceProfile && !ch.voiceProfile) ch.voiceProfile = data.voiceProfile.trim();
+        ch.refImagePreview = previewUrl;
+        saveState();
+        renderContinuityBible(state.continuityBible);
+        showToast(`✅ ${ch.name} specification ഇമേജിൽ നിന്നും എഴുതി!`);
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      } finally {
+        input.value = '';
+      }
+    };
 
     if (state.continuityBible) renderContinuityBible(state.continuityBible);
 
@@ -2181,10 +2262,43 @@
       showToast(`Scene ${String(idx + 1).padStart(2, '0')} Image Prompt copied!`);
     };
 
-    function formatFlowDialogue(rawDlg) {
+    function inferSpeakerVoice(spkName) {
+      const low = (spkName || '').toLowerCase();
+      const chars = state.continuityBible?.characters || [];
+      const ch = chars.find((c) => {
+        const n = (c.name || '').toLowerCase();
+        const s = (c.sheetName || '').toLowerCase();
+        return (n && low.includes(n)) || (s && low.includes(s));
+      });
+      const blob = `${ch?.voiceProfile || ''} ${ch?.appearance || ''} ${ch?.role || ''} ${spkName}`.toLowerCase();
+      if (/\b(female|woman|girl|mother|sister|wife|daughter|lady|she|her|meera|മീര|അമ്മ|സഹോദരി)\b/i.test(blob)) {
+        return 'soft female Malayalam voice';
+      }
+      if (/\b(male|man|boy|father|brother|husband|son|officer|police|he|his|adarsh|ആദർശ്|അച്ഛൻ)\b/i.test(blob)) {
+        return 'clear male Malayalam voice';
+      }
+      return 'natural Malayalam voice';
+    }
+    function getSpeakerSpec(spkName, scene) {
+      const low = (spkName || '').toLowerCase();
+      const ch = (state.continuityBible?.characters || []).find((c) => {
+        const n = (c.name || '').toLowerCase();
+        const s = (c.sheetName || '').toLowerCase();
+        return (n && low.includes(n)) || (s && low.includes(s));
+      });
+      const app = (ch?.appearance || '').trim();
+      const outfit = (scene?.wardrobe || ch?.outfit || '').trim();
+      const parts = [];
+      if (app) parts.push(app.replace(/\.$/, ''));
+      if (outfit && !app.toLowerCase().includes(outfit.toLowerCase())) {
+        parts.push(/^wearing\b/i.test(outfit) ? outfit.replace(/\.$/, '') : `wearing ${outfit.replace(/\.$/, '')}`);
+      }
+      const joined = parts.join(', ');
+      return joined.length > 180 ? joined.slice(0, 177).replace(/,?\s+\S*$/, '') + '...' : joined;
+    }
+    function formatFlowDialogue(rawDlg, scene) {
       const d = (rawDlg || '').trim();
       if (!d || /^none\s*\(/i.test(d)) return '';
-      // Extract speaker and spoken Malayalam line, stripping parenthetical English stage tags like (resolute)
       const m = d.match(/^([^:("]+?)(?:\s*\([^)]*\))?:\s*"?(.+?)"?$/);
       if (m) {
         let spk = m[1].trim();
@@ -2193,20 +2307,42 @@
         });
         const line = m[2].replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
         if (!line) return '';
-        return `${spk} speaks in Malayalam: "${line}"`;
+        const punctuated = /[.?!।]$/.test(line) ? line : `${line}.`;
+        const voice = inferSpeakerVoice(spk);
+        const spec = getSpeakerSpec(spk, scene);
+        const spkTag = spec ? `${spk} (${spec})` : spk;
+        return `${spkTag} speaks aloud on-camera in a ${voice}: "${punctuated}" Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.`;
       }
       const cleanLine = d.replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
-      return cleanLine ? `Character speaks in Malayalam: "${cleanLine}"` : '';
+      const cleanPunct = cleanLine ? (/[.?!।]$/.test(cleanLine) ? cleanLine : `${cleanLine}.`) : '';
+      return cleanPunct ? `Character speaks aloud on-camera in a natural Malayalam voice: "${cleanPunct}" Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.` : '';
     }
     window._copyBatchVid = (idx) => {
       const sc = state.scenes[idx] || {};
       const cleanSfx = /silent audio|no bgm/i.test(sc.sfx || '') ? 'Soft natural ambient room tone' : (sc.sfx || '');
       const cleanBgm = /silent audio|no bgm/i.test(sc.bgmCue || '') ? '' : (sc.bgmCue || 'Subtle cinematic atmospheric underscore.');
-      const vp = (sc.videoPrompt || '').trim();
-      const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, one continuous shot, no cuts` : vp;
-      const dlgLine = formatFlowDialogue(sc.dialogue);
-      const negBase = (sc.negativePrompt || 'blurry, distorted face, shaky cam').trim();
-      const negSafe = /on-screen text|subtitles/i.test(negBase) ? negBase : `${negBase}, on-screen text, subtitles`;
+      let vp = (sc.videoPrompt || '').trim().replace(/\boff[- ]?camera\b|\boff[- ]?screen\b/gi, 'on-camera');
+      // Ensure the opening action names the active character when dialogue exists (prevents Flow voice/speaker confusion)
+      const dlgRaw = (sc.dialogue || '').trim();
+      if (dlgRaw && !/^none\s*\(/i.test(dlgRaw)) {
+        let firstSpk = (dlgRaw.split(':')[0] || '').replace(/\([^)]*\)/g, '').trim();
+        (state.continuityBible?.characters || []).forEach((c) => {
+          if (c.name && c.sheetName && firstSpk.includes(c.name)) firstSpk = c.sheetName;
+        });
+        if (firstSpk && vp && !vp.toLowerCase().includes(firstSpk.toLowerCase())) {
+          vp = `${firstSpk} in the scene: ${vp}`;
+        }
+      }
+      const useStartFrame = /(frames|exact joint|extend)/i.test(sc.continuityMode || '');
+      if (useStartFrame && vp && !/(starting frame|reference image)/i.test(vp)) {
+        vp = `Use the attached reference image strictly as the starting frame. ${vp}`;
+      }
+      const vpSafe = vp && !/continuous shot/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
+      const dlgLine = formatFlowDialogue(sc.dialogue, sc);
+      const negBase = (sc.negativePrompt || 'blurry, distorted facial features, shaky cam').trim();
+      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue']
+        .filter((t) => !negBase.toLowerCase().includes(t.toLowerCase()));
+      const negSafe = extraNeg.length ? `${negBase}, ${extraNeg.join(', ')}` : negBase;
       const vidTxt = [
         dlgLine ? `${vpSafe}. ${dlgLine}` : vpSafe,
         cleanSfx ? 'SFX: ' + cleanSfx : '',
