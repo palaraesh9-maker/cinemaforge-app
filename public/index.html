@@ -431,11 +431,13 @@
           </div>
           <div>
             <label for="upload-song-input" class="block text-xs text-slate-400 mb-1">Movie Song Audio (.mp3)</label>
-            <input id="upload-song-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
+            <input id="upload-song-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" onchange="const p=document.getElementById('song-preview-audio');if(this.files[0]){p.src=URL.createObjectURL(this.files[0]);p.classList.remove('hidden');}" />
+            <audio id="song-preview-audio" controls class="hidden w-full h-8 mt-1.5"></audio>
           </div>
           <div>
             <label for="upload-bgm-input" class="block text-xs text-slate-400 mb-1">Background Score BGM (.mp3, Optional)</label>
-            <input id="upload-bgm-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" />
+            <input id="upload-bgm-input" type="file" accept="audio/mpeg,audio/mp3" class="w-full text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-lg p-2" onchange="const p=document.getElementById('bgm-preview-audio');if(this.files[0]){p.src=URL.createObjectURL(this.files[0]);p.classList.remove('hidden');}" />
+            <audio id="bgm-preview-audio" controls class="hidden w-full h-8 mt-1.5"></audio>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -1059,18 +1061,30 @@
         cpSong.type = 'button';
         cpSong.className = 'text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded px-2.5 py-1 cursor-pointer';
         cpSong.textContent = state.lang === 'ml' ? '📋 Flow Music പ്രോംപ്റ്റ് കോപ്പി ചെയ്യുക' : '📋 Copy Flow Music Prompt';
+        const buildSongPrompt = () => [
+          song.musicStylePrompt
+            ? `Style: ${song.musicStylePrompt}, studio-grade Malayalam playback vocals, clean warm mix, 40-second complete song arc (soft 3s intro, expressive verse, soaring chorus, gentle 3s outro), no distortion, no abrupt cutoff`
+            : `Style: Cinematic ${song.mood} Malayalam film soundtrack, studio-grade playback vocals, clean warm mix, 40-second complete song arc, no distortion`,
+          '',
+          song.lyrics || `${song.title} (${song.mood})`
+        ].join('\n');
         cpSong.addEventListener('click', () => {
-          const fullSongPrompt = [
-            song.musicStylePrompt ? `Style: ${song.musicStylePrompt}` : `Style: Cinematic ${song.mood} Malayalam film soundtrack`,
-            '',
-            song.lyrics || `${song.title} (${song.mood})`
-          ].join('\n');
-          copyText(fullSongPrompt);
+          copyText(buildSongPrompt());
           showToast(state.lang === 'ml' ? 'Flow Music പ്രോംപ്റ്റും വരികളും കോപ്പി ചെയ്തു!' : 'Flow Music prompt & lyrics copied!');
         });
+        const openFlowSong = document.createElement('button');
+        openFlowSong.type = 'button';
+        openFlowSong.className = 'text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded px-2.5 py-1 cursor-pointer';
+        openFlowSong.textContent = '🚀 Flow Music ↗';
+        openFlowSong.addEventListener('click', () => {
+          copyText(buildSongPrompt());
+          showToast(state.lang === 'ml' ? 'Music പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു — Google Flow തുറക്കുന്നു!' : 'Music prompt copied — opening Google Flow!');
+          window.open('https://labs.google/fx/tools/flow', '_blank');
+        });
         const actSong = document.createElement('div');
-        actSong.className = 'flex items-center gap-2 shrink-0';
+        actSong.className = 'flex flex-wrap items-center gap-2 shrink-0';
         actSong.appendChild(cpSong);
+        actSong.appendChild(openFlowSong);
         actSong.appendChild(rm);
         div.appendChild(actSong);
         songEl.appendChild(div);
