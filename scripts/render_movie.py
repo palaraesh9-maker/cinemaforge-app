@@ -535,22 +535,41 @@ with open(srt_path, 'w', encoding='utf-8') as sf:
     for idx_s, start_s, end_s, txt in srt_entries:
         sf.write(f"{idx_s}\n{fmt_srt_time(start_s)} --> {fmt_srt_time(end_s)}\n{txt}\n\n")
 
-# If song.mp3 is provided in repository root, sync it across all Song Montage clips cleanly
+# If song.mp3 is provided in repository root, master it (trim silence, warm EQ, -16 LUFS) and sync across Song Montage clips with smooth fade-in/out
 if os.path.exists('song.mp3'):
-    song_offset = 0.0
+    mastered_song = 'output/song_mastered.mp3'
+    try:
+        subprocess.run([
+            'ffmpeg', '-y', '-i', 'song.mp3',
+            '-af', 'silenceremove=start_periods=1:start_duration=0.1:start_threshold=-40dB,equalizer=f=120:width_type=o:width=1.5:g=1.5,acompressor=threshold=-18dB:ratio=2.5:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=11',
+            '-ar', '44100', '-ac', '2', '-b:a', '192k', mastered_song
+        ], check=True)
+    except Exception:
+        mastered_song = 'song.mp3'
+
+    song_indices = []
     for idx, sc in enumerate(scenes):
         t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '') + ' ' + sc.get('bgmCue', '')).lower()
         if 'song' in t_low or 'montage' in t_low or 'none (silent' in t_low or 'silent audio' in t_low or 'no bgm' in t_low or (13 <= idx <= 17 and not clean_spoken_text(sc.get('dialogue', ''))):
-            c_path = clip_files[idx]
-            synced_path = c_path.replace('.mp4', '_song.mp4')
-            clip_dur = get_audio_duration(c_path)
-            subprocess.run([
-                'ffmpeg', '-y', '-i', c_path, '-ss', str(song_offset), '-t', str(clip_dur), '-i', 'song.mp3',
-                '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-ar', '44100', '-ac', '2',
-                '-shortest', synced_path
-            ], check=True)
-            os.replace(synced_path, c_path)
-            song_offset += clip_dur
+            song_indices.append(idx)
+
+    song_offset = 0.0
+    for pos, idx in enumerate(song_indices):
+        c_path = clip_files[idx]
+        synced_path = c_path.replace('.mp4', '_song.mp4')
+        clip_dur = get_audio_duration(c_path)
+        af_parts = []
+        if pos == 0:
+            af_parts.append('afade=t=in:ss=0:d=0.6')
+        if pos == len(song_indices) - 1:
+            af_parts.append('areverse,afade=t=in:ss=0:d=1.0,areverse')
+        cmd_song = ['ffmpeg', '-y', '-i', c_path, '-ss', str(song_offset), '-t', str(clip_dur), '-i', mastered_song, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy']
+        if af_parts:
+            cmd_song += ['-af', ','.join(af_parts)]
+        cmd_song += ['-c:a', 'aac', '-ar', '44100', '-ac', '2', '-shortest', synced_path]
+        subprocess.run(cmd_song, check=True)
+        os.replace(synced_path, c_path)
+        song_offset += clip_dur
 
 with open('output/concat.txt', 'w') as f:
     for c in clip_files:
