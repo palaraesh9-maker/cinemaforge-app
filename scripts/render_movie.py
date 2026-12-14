@@ -406,6 +406,7 @@ if os.path.isdir('ref_images'):
 
 ref_files = []
 clip_files = []
+clip_by_idx = {}
 
 if not images_only or batch_start <= 1:
     for i, ch in enumerate(bible.get('characters', [])[:6]):
@@ -451,7 +452,7 @@ def split_2x2_grid(grid_path, out_paths):
 if images_only:
     if not sheets_only:
         if grid_mode:
-            indices = [i for i in range(batch_start - 1, batch_end) if not (i == len(scenes) - 1 or 'end credit' in scenes[i].get('title', '').lower())]
+            indices = [i for i in range(batch_start - 1, batch_end) if not scenes[i].get('excluded') and not (i == len(scenes) - 1 or 'end credit' in scenes[i].get('title', '').lower())]
             for g_start in range(0, len(indices), 4):
                 chunk = indices[g_start:g_start + 4]
                 out_paths = [f"output/reference_images/{i+1:02d}_ref.png" for i in chunk]
@@ -488,7 +489,9 @@ if images_only:
 
             for idx in range(batch_start - 1, batch_end):
                 sc = scenes[idx]
-                num = f"{idx + 1:02d}"
+                if sc.get('excluded'):
+                    continue
+                num = str(sc.get('clipNum') or f"{idx + 1:02d}").zfill(2)
                 title = sc.get('title', f'Scene {num}')
                 frame_path = f"output/reference_images/{num}_ref.png"
                 is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
@@ -533,8 +536,11 @@ srt_entries = []
 timeline_sec = 0.0
 
 for idx, sc in enumerate(scenes):
-    num = f"{idx + 1:02d}"
+    num = str(sc.get('clipNum') or f"{idx + 1:02d}").zfill(2)
     title = sc.get('title', f'Scene {num}')
+    if sc.get('excluded'):
+        print(f"Skipping excluded scene {num}: {title}")
+        continue
     dialogue = sc.get('dialogue', '')
     prompt = sc.get('imagePrompt') or f"{title} at {sc.get('location', 'cinema set')}"
 
@@ -662,6 +668,7 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
 
     ref_files.append(frame_path)
     clip_files.append(clip_path)
+    clip_by_idx[idx] = clip_path
 
 # Generate SRT subtitle file
 srt_path = 'output/Full_Movie_Subtitles.srt'
@@ -683,13 +690,15 @@ if os.path.exists('song.mp3'):
 
     song_indices = []
     for idx, sc in enumerate(scenes):
+        if sc.get('excluded') or idx not in clip_by_idx:
+            continue
         t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '') + ' ' + sc.get('bgmCue', '')).lower()
         if 'song' in t_low or 'montage' in t_low or 'none (silent' in t_low or 'silent audio' in t_low or 'no bgm' in t_low or (13 <= idx <= 17 and not clean_spoken_text(sc.get('dialogue', ''))):
             song_indices.append(idx)
 
     song_offset = 0.0
     for pos, idx in enumerate(song_indices):
-        c_path = clip_files[idx]
+        c_path = clip_by_idx[idx]
         synced_path = c_path.replace('.mp4', '_song.mp4')
         clip_dur = get_audio_duration(c_path)
         af_parts = []
