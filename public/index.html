@@ -2121,6 +2121,7 @@
         if (!file) return;
         const st = document.getElementById('queue-upload-status');
         st.textContent = '⏳ Uploading & auto-naming...';
+        if (typeof autoCaptureLastFrame === 'function') autoCaptureLastFrame(file, num, queueIndex);
         try {
           const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
           const fd = new FormData();
@@ -2644,7 +2645,7 @@
     window._extractLastFrame = (input, idx) => {
       const file = input.files?.[0];
       if (!file) return;
-      const num = String(idx + 1).padStart(2, '0');
+      const num = getClipNum(state.scenes?.[idx], idx);
       showToast(`⏳ Scene ${num} അവസാന ഫ്രെയിം എടുക്കുന്നു...`);
       const url = URL.createObjectURL(file);
       const video = document.createElement('video');
@@ -2662,13 +2663,34 @@
           canvas.width = video.videoWidth || 1280;
           canvas.height = video.videoHeight || 720;
           canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob((blob) => {
+          canvas.toBlob(async (blob) => {
             if (!blob) return showToast('❌ Frame capture failed');
+            window._lastFrameUrls = window._lastFrameUrls || {};
+            if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
+            window._lastFrameUrls[num] = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
+            a.href = window._lastFrameUrls[num];
             a.download = `scene_${num}_last_frame.png`;
             a.click();
-            showToast(`✅ scene_${num}_last_frame.png ഡൗൺലോഡ് ചെയ്തു! അടുത്ത സീനിൽ Starting Frame ആയി നൽകാം.`);
+            const nextSc = state.scenes?.[idx + 1];
+            if (nextSc) {
+              const nextNum = getClipNum(nextSc, idx + 1);
+              try {
+                const fd = new FormData();
+                fd.append('filename', `${nextNum}_ref.png`);
+                fd.append('image', new File([blob], `${nextNum}_ref.png`, { type: 'image/png' }));
+                await fetch('/api/upload-ref-image', { method: 'POST', body: fd });
+                showToast(state.lang === 'ml'
+                  ? `✅ Scene ${num} Last Frame അടുത്ത സീൻ (${nextNum})-ന്റെ Reference Image ആയി ഓട്ടോമാറ്റിക്കായി സെറ്റ് ചെയ്തു!`
+                  : `✅ Scene ${num} Last Frame auto-set as Scene ${nextNum} Reference Image!`);
+              } catch (e) {
+                showToast(`✅ scene_${num}_last_frame.png saved locally!`);
+              }
+              if (typeof renderBatchUI === 'function') renderBatchUI();
+              if (typeof renderFlowQueue === 'function') renderFlowQueue();
+            } else {
+              showToast(`✅ scene_${num}_last_frame.png ഡൗൺലോഡ് ചെയ്തു!`);
+            }
           }, 'image/png');
         } finally {
           URL.revokeObjectURL(url);
@@ -2736,9 +2758,9 @@
                 if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
                 window._lastFrameUrls[num] = URL.createObjectURL(blob);
                 const nextSc = state.scenes?.[idx + 1];
-                if (nextSc && /(frames|exact joint|extend)/i.test(nextSc.continuityMode || '')) {
+                if (nextSc) {
                   try {
-                    const nextNum = String(idx + 2).padStart(2, '0');
+                    const nextNum = getClipNum(nextSc, idx + 1);
                     const fd = new FormData();
                     fd.append('filename', `${nextNum}_ref.png`);
                     fd.append('image', new File([blob], `${nextNum}_ref.png`, { type: 'image/png' }));
@@ -2746,6 +2768,7 @@
                   } catch (e) {}
                 }
                 renderBatchUI();
+                if (typeof renderFlowQueue === 'function') renderFlowQueue();
               }
             }, 'image/png');
           } finally { URL.revokeObjectURL(url); }
