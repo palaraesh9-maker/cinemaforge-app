@@ -2444,15 +2444,11 @@
                 <button type="button" onclick="window._polishBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-fuchsia-500/20 hover:bg-fuchsia-500/40 text-fuchsia-300 text-[11px] font-semibold cursor-pointer">✨ Polish</button>
                 <button type="button" onclick="window._editBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">✏️ Edit</button>
                 <button type="button" onclick="window._openFlowWithPrompt(${sceneIdx})" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer">🚀 Flow ↗</button>
-                <label class="px-2.5 py-1 rounded bg-teal-500/20 hover:bg-teal-500/40 text-teal-300 text-[11px] font-semibold cursor-pointer" title="Extract crisp last-frame PNG for next scene starting frame">
-                  🎞️ Last Frame <input type="file" accept="video/*" class="hidden" onchange="window._extractLastFrame(this, ${sceneIdx})" />
-                </label>
                 <label class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
                   📤 Upload Clip ${num} <input type="file" accept="video/mp4" class="hidden" onchange="window._uploadBatchClip(this, ${sceneIdx})" />
                 </label>
                 ${(state.uploadedClips.some((fn) => fn.startsWith(num)) || (window._localClipUrls && window._localClipUrls[num])) ? `<button type="button" id="batch-watch-btn-${sceneIdx}" onclick="window._toggleBatchClipPreview('${num}', ${sceneIdx})" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 text-[11px] font-bold cursor-pointer">▶️ ${state.lang === 'ml' ? 'ക്ലിപ്പ് കാണുക' : 'Watch Clip'}</button>` : ''}
                 <button type="button" onclick="window._removeBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300 text-[11px] font-semibold cursor-pointer">🗑️ ${state.lang === 'ml' ? 'നീക്കം ചെയ്യുക' : 'Remove'}</button>
-                ${sceneIdx > 0 && window._lastFrameUrls?.[String(sceneIdx).padStart(2, '0')] ? `<a href="${window._lastFrameUrls[String(sceneIdx).padStart(2, '0')]}" download="scene_${String(sceneIdx).padStart(2, '0')}_last_frame.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 text-[11px] font-semibold">🎞️ Use Scene ${String(sceneIdx).padStart(2, '0')} Last Frame</a>` : ''}
               </div>
             </div>
             <div id="batch-clip-preview-${sceneIdx}" class="hidden"></div>
