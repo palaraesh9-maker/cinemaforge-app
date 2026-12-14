@@ -439,21 +439,39 @@ for idx, sc in enumerate(scenes):
         cmd = ['ffmpeg', '-y']
         if trim_flash:
             cmd += ['-ss', '1.2']
-        vf_clip = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
+        vf_clip = 'setpts=PTS-STARTPTS,fps=24,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
+        use_pango_title = False
+        title_png_path = 'output/title_overlay.png'
         if idx == 0 and project_title:
-            ass_title_path = 'output/title_overlay.ass'
-            t_font = 'Noto Sans Malayalam' if has_malayalam(project_title) else 'Arial'
-            safe_title = project_title.replace('{', '').replace('}', '')
             g_low = str(job.get('projectGenre', '')).lower()
             if any(k in g_low for k in ['thriller', 'horror', 'crime', 'mystery', 'suspense', 'dark']):
-                title_bgr = '&H003C2CE5'  # Crimson Red
+                title_bgr, title_hex = '&H003C2CE5', '#E52C3C'
             elif any(k in g_low for k in ['sci-fi', 'scifi', 'cyber', 'future', 'tech', 'ai', 'space']):
-                title_bgr = '&H00F8D238'  # Electric Cyan
+                title_bgr, title_hex = '&H00F8D238', '#38D2F8'
             elif any(k in g_low for k in ['drama', 'family', 'emotional', 'romance']):
-                title_bgr = '&H00F8FAFC'  # Classic Silver-White
+                title_bgr, title_hex = '&H00F8FAFC', '#F8FAFC'
             else:
-                title_bgr = '&H0024BFFB'  # Hollywood Gold
-            ass_content = f"""[Script Info]
+                title_bgr, title_hex = '&H0024BFFB', '#FBBF24'
+
+            if shutil.which('pango-view'):
+                try:
+                    t_font_pango = 'Noto Sans Malayalam Bold 64' if has_malayalam(project_title) else 'Arial Bold 64'
+                    subprocess.run([
+                        'pango-view', '--font', t_font_pango,
+                        '--foreground', title_hex, '--background', 'transparent',
+                        '--width', '1720', '--align', 'center',
+                        '-q', '-o', title_png_path, '-t', project_title
+                    ], check=True)
+                    if os.path.exists(title_png_path):
+                        use_pango_title = True
+                except Exception as pe:
+                    print('pango-view fallback to ASS:', pe)
+
+            if not use_pango_title:
+                ass_title_path = 'output/title_overlay.ass'
+                t_font = 'Noto Sans Malayalam' if has_malayalam(project_title) else 'Arial'
+                safe_title = project_title.replace('{', '').replace('}', '')
+                ass_content = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
@@ -466,16 +484,28 @@ Style: TitleMain,{t_font},92,{title_bgr},&H00FFFFFF,&H00000000,&H80000000,-1,0,0
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title}
 """
-            with open(ass_title_path, 'w', encoding='utf-8') as af:
-                af.write(ass_content)
-            vf_clip += f",ass={ass_title_path}"
-        cmd += [
-            '-i', src_clip,
-            '-vf', vf_clip,
-            '-af', 'silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08,areverse,afade=t=in:ss=0:d=0.12,areverse,loudnorm=I=-16:TP=-1.5:LRA=11',
-            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '24',
-            '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
-        ]
+                with open(ass_title_path, 'w', encoding='utf-8') as af:
+                    af.write(ass_content)
+                vf_clip += f",ass={ass_title_path}"
+
+        af_clip = 'asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08,areverse,afade=t=in:ss=0:d=0.12,areverse,loudnorm=I=-16:TP=-1.5:LRA=11'
+        if use_pango_title:
+            cmd += [
+                '-i', src_clip, '-loop', '1', '-t', '7.5', '-i', title_png_path,
+                '-filter_complex', f'[0:v]{vf_clip}[base];[1:v]format=rgba,fade=t=in:st=0.8:d=0.7:alpha=1,fade=t=out:st=6.8:d=0.6:alpha=1[ttl];[base][ttl]overlay=(W-w)/2:(H-h)/2:eof_action=pass[vout]',
+                '-map', '[vout]', '-map', '0:a',
+                '-af', af_clip,
+                '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24', '-keyint_min', '24', '-sc_threshold', '0', '-video_track_timescale', '24000',
+                '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
+            ]
+        else:
+            cmd += [
+                '-i', src_clip,
+                '-vf', vf_clip,
+                '-af', af_clip,
+                '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24', '-keyint_min', '24', '-sc_threshold', '0', '-video_track_timescale', '24000',
+                '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
+            ]
         subprocess.run(cmd, check=True)
         subprocess.run(['ffmpeg', '-y', '-i', clip_path, '-vframes', '1', frame_path], check=False)
         clip_dur = get_audio_duration(clip_path)
@@ -581,9 +611,10 @@ if burn_captions and os.path.exists(srt_path) and len(srt_entries) > 0:
 
 master_raw = 'output/Full_Movie_4K_raw.mp4' if os.path.exists('bgm.mp3') else 'output/Full_Movie_4K.mp4'
 subprocess.run([
-    'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
-    '-vf', vf_master,
-    '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p',
+    'ffmpeg', '-y', '-fflags', '+genpts', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
+    '-vf', f'setpts=PTS-STARTPTS,{vf_master}',
+    '-af', 'aresample=async=1:first_pts=0',
+    '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
 ], check=True)
 
