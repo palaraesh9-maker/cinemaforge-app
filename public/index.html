@@ -1521,26 +1521,26 @@
       bar.classList.remove('hidden');
       const cnt = (state.scenes || []).length;
       const lastTitle = (state.scenes || []).slice(-1)[0]?.title || '';
-      const hasCredits = cnt >= 35 && /credit|ക്രെഡിറ്റ്/i.test(lastTitle);
+      const hasCredits = cnt >= 20 && (state.storyComplete === true || /end\s*credit|ക്രെഡിറ്റ്/i.test(lastTitle));
       if (cnt === 0) {
         st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
-        sub.textContent = state.lang === 'ml' ? 'അടുത്ത 20 സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Scenes 1–20.';
-        btn.textContent = state.lang === 'ml' ? '▶ Continue → സ്റ്റെപ്പ് 2 (സീൻ 1–20)' : '▶ Continue → Step 2 (Scenes 1–20)';
+        sub.textContent = state.lang === 'ml' ? 'കഥയുടെ ഒഴുക്കനുസരിച്ച് ആദ്യ സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Act 1 scenes.';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → ആദ്യ സീനുകൾ (1–20)' : '▶ Continue → Generate Act 1';
         btn.dataset.mode = 'batch';
-      } else if (cnt < 40 || (cnt < 52 && !hasCredits)) {
+      } else if (!hasCredits) {
         const nextStart = cnt + 1;
-        const nextEnd = cnt >= 40 ? Math.min(52, cnt + 20) : Math.min(40, cnt + 20);
+        const nextEnd = cnt + 20;
         const stepNum = Math.floor(cnt / 20) + 2;
         st.textContent = state.lang === 'ml' ? `✅ ഇതുവരെ ${cnt} സീനുകൾ തയ്യാറായി!` : `✅ ${cnt} Scenes Generated So Far!`;
         sub.textContent = state.lang === 'ml'
-          ? (cnt >= 40 ? 'കഥയുടെ ക്ലൈമാക്സും എൻഡ് ക്രെഡിറ്റും പൂർത്തിയാക്കാൻ Continue അമർത്തുക.' : `അടുത്ത സീനുകൾ (${nextStart}–${nextEnd}) ഉണ്ടാക്കാൻ Continue അമർത്തുക.`)
-          : `Tap Continue to generate Scenes ${nextStart}–${nextEnd}.`;
+          ? 'കഥാഗതിക്ക് അനുസരിച്ച് അടുത്ത സീനുകൾ സ്വയം വളരും (നിശ്ചിത പരിധിയില്ല).'
+          : `Story grows organically as needed (Generate up to Scene ${nextEnd}).`;
         btn.textContent = state.lang === 'ml'
-          ? `▶ Continue → സ്റ്റെപ്പ് ${stepNum} (സീൻ ${nextStart}–${nextEnd})`
-          : `▶ Continue → Step ${stepNum} (Scenes ${nextStart}–${nextEnd})`;
+          ? `▶ Continue → അടുത്ത സീനുകൾ (${nextStart}–${nextEnd})`
+          : `▶ Continue → Next Scenes (${nextStart}–${nextEnd})`;
         btn.dataset.mode = 'batch';
       } else {
-        st.textContent = state.lang === 'ml' ? `🎉 കഥയും ${cnt} സീനുകളും പൂർണ്ണമായി തയ്യാറായി!` : `🎉 All ${cnt} Scenes Complete!`;
+        st.textContent = state.lang === 'ml' ? `🎉 കഥാഗതി പൂർത്തിയായി (${cnt} സീനുകൾ)!` : `🎉 Story Complete (${cnt} Scenes)!`;
         sub.textContent = state.lang === 'ml' ? 'ഇനി പാട്ടും ക്ലിപ്പുകളും പരിശോധിക്കാൻ അടുത്ത ടാബിലേക്ക് പോകാം.' : 'Proceed to Tab 2 to review Cast & Songs.';
         btn.textContent = state.lang === 'ml' ? '▶ Continue → Tab 2: പാട്ടും കഥാപാത്രങ്ങളും' : '▶ Continue → Tab 2: Cast & Songs';
         btn.dataset.mode = 'nextTab';
@@ -1578,6 +1578,7 @@
         state.centralPerspective = movie.centralPerspective || document.getElementById('movie-perspective-input')?.value?.trim() || '';
         state.projectLogline = movie.projectLogline || state.projectLogline;
         state.scenes = [];
+        state.storyComplete = false;
         if (Array.isArray(movie.songs)) {
           state.songs = movie.songs.map((s, i) => ({ id: 'm-' + Date.now() + '-' + i, ...s }));
         }
@@ -1618,7 +1619,7 @@
       }
       const cnt = (state.scenes || []).length;
       const startNum = cnt + 1;
-      const endNum = cnt >= 40 ? Math.min(52, cnt + 20) : Math.min(40, cnt + 20);
+      const endNum = cnt + 20;
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
@@ -1647,6 +1648,7 @@
         (data.scenes || []).forEach((sc, i) => {
           state.scenes.push({ id: `sc-${startNum}-` + Date.now() + '-' + i, ...sc });
         });
+        if (data.storyComplete) state.storyComplete = true;
         saveState();
         renderAll();
         renderStepwiseBar();
@@ -2032,7 +2034,7 @@
         </div>
         ${sc.characterSheets ? `<p class="text-xs text-slate-400">📎 Attach Refs: <span class="text-slate-200">${sc.characterSheets}</span></p>` : ''}
         <div id="queue-ref-preview" class="flex flex-wrap items-center gap-3 bg-slate-900 border border-slate-800 rounded-lg p-2.5">
-          <img src="/api/ref-image/${num}_ref.png" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" alt="Scene ${num} Ref" class="w-28 h-16 object-cover rounded border border-slate-700" />
+          <img src="${(window._refPreviewOverrides?.[num]?.url) || `/api/ref-image/${num}_ref.png?t=${Date.now()}`}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" alt="Scene ${num} Ref" class="w-28 h-16 object-cover rounded border ${window._refPreviewOverrides?.[num] ? 'border-emerald-500' : 'border-slate-700'}" />
           <span class="hidden text-[11px] text-slate-400">🖼️ Step 3-ൽ Reference Images ഉണ്ടാക്കിയാൽ ഇവിടെ സീൻ ${num}-ന്റെ ചിത്രം നേരിട്ട് കാണാം.</span>
           <div class="flex flex-wrap gap-1.5">
             <a href="/api/ref-image/${num}_ref.png" download="${num}_ref.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[11px] font-semibold">⬇ Save Scene ${num} Ref</a>
@@ -2430,7 +2432,7 @@
               <input type="text" value="${(sc.wardrobe||'').replace(/"/g,'&quot;')}" placeholder="പുതിയ ദിവസത്തെ ഡ്രസ്സ് (ഉദാ: light blue shirt / maroon kurti)" onchange="state.scenes[${sceneIdx}].wardrobe=this.value;" class="w-full rounded bg-slate-900 border border-slate-800 px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400" />
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <img src="/api/ref-image/${num}_ref.png?t=${cacheBust}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" class="w-32 h-20 object-cover rounded border border-slate-700" alt="Scene ${num}" />
+              <img src="${(window._refPreviewOverrides?.[num]?.url) || `/api/ref-image/${num}_ref.png?t=${cacheBust}`}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" class="w-32 h-20 object-cover rounded border ${window._refPreviewOverrides?.[num] ? 'border-emerald-500' : 'border-slate-700'}" alt="Scene ${num}" />
               <span class="hidden text-[11px] text-slate-500">⏳ മുകളിൽ Generate Batch അമർത്തുക</span>
               <div class="flex flex-wrap gap-1.5">
                 <a href="/api/ref-image/${num}_ref.png" download="${num}_ref.png" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">⬇ Save ${num}_ref.png</a>
@@ -2666,29 +2668,32 @@
           canvas.toBlob(async (blob) => {
             if (!blob) return showToast('❌ Frame capture failed');
             window._lastFrameUrls = window._lastFrameUrls || {};
+            window._refPreviewOverrides = window._refPreviewOverrides || {};
             if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
-            window._lastFrameUrls[num] = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = window._lastFrameUrls[num];
-            a.download = `scene_${num}_last_frame.png`;
-            a.click();
+            const objUrl = URL.createObjectURL(blob);
+            window._lastFrameUrls[num] = objUrl;
             const nextSc = state.scenes?.[idx + 1];
             if (nextSc) {
               const nextNum = getClipNum(nextSc, idx + 1);
+              window._refPreviewOverrides[nextNum] = { url: objUrl, fromNum: num };
               try {
                 const fd = new FormData();
                 fd.append('filename', `${nextNum}_ref.png`);
                 fd.append('image', new File([blob], `${nextNum}_ref.png`, { type: 'image/png' }));
                 await fetch('/api/upload-ref-image', { method: 'POST', body: fd });
                 showToast(state.lang === 'ml'
-                  ? `✅ Scene ${num} Last Frame അടുത്ത സീൻ (${nextNum})-ന്റെ Reference Image ആയി ഓട്ടോമാറ്റിക്കായി സെറ്റ് ചെയ്തു!`
-                  : `✅ Scene ${num} Last Frame auto-set as Scene ${nextNum} Reference Image!`);
+                  ? `✅ Scene ${num} Last Frame അടുത്ത സീൻ (${nextNum})-ന്റെ Reference Image ആയി തനിയെ അപ്‌ലോഡ് ചെയ്തു!`
+                  : `✅ Scene ${num} Last Frame auto-uploaded as Scene ${nextNum} Reference Image!`);
               } catch (e) {
-                showToast(`✅ scene_${num}_last_frame.png saved locally!`);
+                showToast(`⚠️ Local preview updated, GitHub upload failed`);
               }
               if (typeof renderBatchUI === 'function') renderBatchUI();
               if (typeof renderFlowQueue === 'function') renderFlowQueue();
             } else {
+              const a = document.createElement('a');
+              a.href = objUrl;
+              a.download = `scene_${num}_last_frame.png`;
+              a.click();
               showToast(`✅ scene_${num}_last_frame.png ഡൗൺലോഡ് ചെയ്തു!`);
             }
           }, 'image/png');
@@ -2755,12 +2760,15 @@
             c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
             c.toBlob(async (blob) => {
               if (blob) {
+                window._refPreviewOverrides = window._refPreviewOverrides || {};
                 if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
-                window._lastFrameUrls[num] = URL.createObjectURL(blob);
+                const objUrl = URL.createObjectURL(blob);
+                window._lastFrameUrls[num] = objUrl;
                 const nextSc = state.scenes?.[idx + 1];
                 if (nextSc) {
                   try {
                     const nextNum = getClipNum(nextSc, idx + 1);
+                    window._refPreviewOverrides[nextNum] = { url: objUrl, fromNum: num };
                     const fd = new FormData();
                     fd.append('filename', `${nextNum}_ref.png`);
                     fd.append('image', new File([blob], `${nextNum}_ref.png`, { type: 'image/png' }));
