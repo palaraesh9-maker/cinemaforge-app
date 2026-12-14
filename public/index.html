@@ -93,6 +93,63 @@
           </button>
         </div>
         <div id="live-trends-list" class="flex flex-wrap gap-2"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="primary-genre-select" class="block text-[11px] font-semibold text-amber-300 mb-1">🎬 പ്രധാന പ്രമേയം (Primary Genre)</label>
+            <select id="primary-genre-select" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+              <option value="">✨ Auto / AI Choice (ഓട്ടോമാറ്റിക്)</option>
+              <option value="Emotional Family Drama">Emotional Family Drama (കുടുംബ-വൈകാരിക നാടകം)</option>
+              <option value="Courtroom & Legal Thriller">Courtroom & Legal Thriller (കോടതി / നിയമ ത്രില്ലർ)</option>
+              <option value="Investigative Crime Mystery">Investigative Crime Mystery (കുറ്റാന്വേഷണ മിസ്റ്ററി)</option>
+              <option value="Psychological Thriller">Psychological Thriller (സൈക്കോളജിക്കൽ ത്രില്ലർ)</option>
+              <option value="Social Realism & Satire">Social Realism & Satire (സാമൂഹിക യാഥാർത്ഥ്യം)</option>
+              <option value="Sci-Fi & AI Dystopia">Sci-Fi & AI Dystopia (സയൻസ് ഫിക്ഷൻ / ഭാവികാല കഥ)</option>
+              <option value="Survival & Disaster Thriller">Survival & Disaster Thriller (അതിജീവന ത്രില്ലർ)</option>
+              <option value="Romantic Drama">Romantic Drama (പ്രണയ നാടകം)</option>
+              <option value="Historical & Period Epic">Historical & Period Epic (ചരിത്ര സിനിമ)</option>
+              <option value="Inspirational Underdog & Sports">Inspirational Underdog & Sports (പ്രചോദനാത്മക വിജയകഥ)</option>
+              <option value="Action & Revenge Thriller">Action & Revenge Thriller (ആക്ഷൻ / പ്രതികാര ത്രില്ലർ)</option>
+              <option value="Folk & Supernatural Mystery">Folk & Supernatural Mystery (നാടോടി / മിസ്റ്ററി)</option>
+              <option value="Dark Comedy & Heist">Dark Comedy & Heist (ഡാർക്ക് കോമഡി / ഹീസ്റ്റ്)</option>
+            </select>
+          </div>
+          <div>
+            <label for="blend-genre-1" class="block text-[11px] font-semibold text-sky-300 mb-1">🎭 മിശ്രിത പ്രമേയം 1 (Blend Theme 1)</label>
+            <select id="blend-genre-1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+              <option value="">None (ഒന്നുമില്ല)</option>
+              <option value="Investigative Crime Mystery">Investigative Crime Mystery (കുറ്റാന്വേഷണ മിസ്റ്ററി)</option>
+              <option value="Emotional Family Drama">Emotional Family Drama (കുടുംബ നാടകം)</option>
+              <option value="Psychological Thriller">Psychological Thriller (സൈക്കോളജിക്കൽ ത്രില്ലർ)</option>
+              <option value="Social Realism & Satire">Social Realism & Satire (സാമൂഹിക യാഥാർത്ഥ്യം)</option>
+              <option value="Courtroom & Legal Thriller">Courtroom & Legal Thriller (നിയമ ത്രില്ലർ)</option>
+              <option value="Romantic Drama">Romantic Drama (പ്രണയം)</option>
+              <option value="Sci-Fi & AI Dystopia">Sci-Fi & AI Dystopia (സയൻസ് ഫിക്ഷൻ)</option>
+              <option value="Survival & Disaster Thriller">Survival & Disaster Thriller (അതിജീവനം)</option>
+              <option value="Action & Revenge Thriller">Action & Revenge Thriller (ആക്ഷൻ)</option>
+              <option value="Folk & Supernatural Mystery">Folk & Supernatural Mystery (നാടോടി മിസ്റ്ററി)</option>
+              <option value="Dark Comedy & Heist">Dark Comedy & Heist (ഡാർക്ക് കോമഡി)</option>
+            </select>
+          </div>
+          <div>
+            <label for="blend-genre-2" class="block text-[11px] font-semibold text-emerald-300 mb-1">🌀 മിശ്രിത പ്രമേയം 2 (Blend Theme 2)</label>
+            <select id="blend-genre-2" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+              <option value="">None (ഒന്നുമില്ല)</option>
+              <option value="Emotional Family Drama">Emotional Family Drama (കുടുംബ നാടകം)</option>
+              <option value="Social Realism & Satire">Social Realism & Satire (സാമൂഹിക യാഥാർത്ഥ്യം)</option>
+              <option value="Psychological Thriller">Psychological Thriller (സൈക്കോളജിക്കൽ ത്രില്ലർ)</option>
+              <option value="Investigative Crime Mystery">Investigative Crime Mystery (കുറ്റാന്വേഷണ മിസ്റ്ററി)</option>
+              <option value="Courtroom & Legal Thriller">Courtroom & Legal Thriller (നിയമ ത്രില്ലർ)</option>
+              <option value="Inspirational Underdog & Sports">Inspirational Underdog (പ്രചോദനാത്മകം)</option>
+              <option value="Romantic Drama">Romantic Drama (പ്രണയം)</option>
+              <option value="Sci-Fi & AI Dystopia">Sci-Fi & AI Dystopia (സയൻസ് ഫിക്ഷൻ)</option>
+              <option value="Dark Comedy & Heist">Dark Comedy & Heist (ഡാർക്ക് കോമഡി)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="movie-perspective-input" class="block text-[11px] font-semibold text-purple-300 mb-1">🎯 സിനിമയുടെ കാഴ്ചപ്പാട് / സന്ദേശം (Central Perspective — Optional)</label>
+          <input id="movie-perspective-input" type="text" placeholder="ഉദാ: സത്യം എത്ര മൂടിവെച്ചാലും ഒടുവിൽ പുറത്തുവരും / AI മനുഷ്യബന്ധങ്ങളെ മാറ്റിമറിക്കുമ്പോൾ..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400" />
+        </div>
         <div class="flex flex-col sm:flex-row gap-3">
           <input id="ai-topic-input" type="text" placeholder="(Optional) Leave empty to auto-pick today's #1 viral monetizable trend..." class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
           <button type="button" id="ai-generate-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer shrink-0">
@@ -1486,11 +1543,17 @@
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 110000);
+        const primaryGenre = document.getElementById('primary-genre-select')?.value || '';
+        const blendGenres = [
+          document.getElementById('blend-genre-1')?.value || '',
+          document.getElementById('blend-genre-2')?.value || ''
+        ].filter(Boolean);
+        const perspective = document.getElementById('movie-perspective-input')?.value?.trim() || '';
         const res = await fetch('/api/generate-movie', {
           method: 'POST',
           signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, language: state.lang })
+          body: JSON.stringify({ topic, language: state.lang, primaryGenre, blendGenres, perspective })
         });
         clearTimeout(timer);
         const movie = await res.json();
@@ -1499,6 +1562,7 @@
         if (movie.selectedTrend) document.getElementById('ai-topic-input').value = movie.selectedTrend;
         state.projectTitle = movie.projectTitle || state.projectTitle;
         state.projectGenre = movie.projectGenre || state.projectGenre;
+        state.centralPerspective = movie.centralPerspective || document.getElementById('movie-perspective-input')?.value?.trim() || '';
         state.projectLogline = movie.projectLogline || state.projectLogline;
         state.scenes = [];
         if (Array.isArray(movie.songs)) {
@@ -1555,6 +1619,8 @@
           body: JSON.stringify({
             projectTitle: state.projectTitle,
             projectLogline: state.projectLogline,
+            projectGenre: state.projectGenre || '',
+            centralPerspective: state.centralPerspective || '',
             continuityBible: state.continuityBible || {},
             lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
             startNum,
@@ -1815,7 +1881,8 @@
       `).join('');
       const locsHtml = (bible.locations || []).map((l, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 text-slate-300"><span>📍 <b>${l.name}</b>: ${l.refPrompt || l.visualStyle || ''}</span><button type="button" onclick="copyText(state.continuityBible.locations[${idx}].refPrompt || state.continuityBible.locations[${idx}].visualStyle);showToast('Location Ref Copied!');" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] cursor-pointer">📋 Copy</button></div>`).join('');
       const propsHtml = (bible.props || []).map((p, idx) => `<div class="flex flex-wrap items-center justify-between gap-2 text-slate-300"><span>🎒 <b>${p.name}</b>: ${p.refPrompt || ''}</span><button type="button" onclick="copyText(state.continuityBible.props[${idx}].refPrompt || '');showToast('Prop Ref Copied!');" class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] cursor-pointer">📋 Copy</button></div>`).join('');
-      bibleContent.innerHTML = charsHtml + (locsHtml ? `<div class="pt-1">${locsHtml}</div>` : '') + (propsHtml ? `<div class="pt-1">${propsHtml}</div>` : '');
+      const perspHtml = state.centralPerspective ? `<div class="p-2 rounded-lg bg-purple-500/10 border border-purple-500/30 text-xs text-purple-200">🎯 <b>കാഴ്ചപ്പാട് (Perspective):</b> ${state.centralPerspective}</div>` : '';
+      bibleContent.innerHTML = perspHtml + charsHtml + (locsHtml ? `<div class="pt-1">${locsHtml}</div>` : '') + (propsHtml ? `<div class="pt-1">${propsHtml}</div>` : '');
     }
 
     window._editCharSpec = (idx) => {
