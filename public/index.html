@@ -2414,7 +2414,7 @@
         const num = getClipNum(sc, sceneIdx);
         const dlgClean = (sc.dialogue || '').replace(/^[^:]+:\s*/g, '').replace(/"/g, '').trim();
         const dlgWords = dlgClean && !/^none\s*\(/i.test(dlgClean) ? dlgClean.split(/\s+/).filter(Boolean).length : 0;
-        const durHint = dlgWords > 0 && dlgWords <= 6 ? '⏱️ 4s/6s (or 8s Action-First)' : '⏱️ 8s • 720p';
+        const durHint = dlgWords > 0 ? '⏱️ 8s • ~7.9s Dialogue' : '⏱️ 8s • Silent/Visual';
         const vidPrompt = typeof buildProFlowPrompt === 'function' ? buildProFlowPrompt(sceneIdx) : [sc.videoPrompt || '', sc.dialogue ? 'DIALOGUE: ' + sc.dialogue : ''].filter(Boolean).join('\n\n');
         return `
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
@@ -2584,7 +2584,7 @@
         const v2 = inferSpeakerVoice(t2.spk);
         const tag1 = s1 ? `${t1.spk} (${s1})` : t1.spk;
         const tag2 = s2 ? `${t2.spk} (${s2})` : t2.spk;
-        return `First, ${tag1} speaks aloud on-camera in a ${v1}: "${t1.line}" Then ${tag2} replies aloud on-camera in a ${v2}: "${t2.line}" Stop speaking after the second line — no extra dialogue, no narrator, no voiceover, no extra words.`;
+        return `First (0.0s–3.9s), ${tag1} speaks aloud on-camera in a ${v1}: "${t1.line}" Then (4.0s–7.9s), ${tag2} replies aloud on-camera in a ${v2}: "${t2.line}" Deliver both lines naturally across the full 7.9 seconds with clean lip-sync and finish right before 8.0s — no extra dialogue, no narrator, no voiceover.`;
       }
       if (parsedTurns.length === 1) {
         const { spk, line } = parsedTurns[0];
@@ -2597,9 +2597,9 @@
           ? ` Meanwhile, ${others.map((o) => o.sheetName || o.name).join(' and ')} listens attentively with natural subtle facial reactions and nods, keeping lips closed without speaking.`
           : '';
         const timingLead = words <= 6
-          ? `During the first 4 seconds, the characters move and react naturally without speaking; only in the final 3 seconds, ${spkTag} speaks aloud on-camera in a ${voice}: "${line}"`
-          : `${spkTag} speaks aloud on-camera in a ${voice}: "${line}"`;
-        return `${timingLead}${listenerCue} Stop speaking after this line — no extra dialogue, no narrator, no voiceover, no extra words.`;
+          ? `During the first 3.5 seconds, ${spkTag} reacts naturally; from 3.5s to 7.9s, ${spkTag} speaks aloud on-camera in a ${voice} with unhurried natural pauses: "${line}"`
+          : `${spkTag} speaks aloud on-camera in a ${voice} at a calm, unhurried natural pace filling ~7.5 to 7.9 seconds: "${line}"`;
+        return `${timingLead}${listenerCue} Finish cleanly right at 7.9s — no rushed speech, no extra dialogue, no narrator, no voiceover.`;
       }
       const cleanLine = d.replace(/\([^)]*\)/g, '').replace(/"/g, '').replace(/\s+/g, ' ').trim();
       const cleanPunct = cleanLine ? (/[.?!।]$/.test(cleanLine) ? cleanLine : `${cleanLine}.`) : '';
