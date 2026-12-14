@@ -282,6 +282,7 @@ app.post('/api/generate-movie', async (req, res) => {
 ${trendContext}
 ${genreDirective}
 ${perspDirective}
+FULL REAL-CINEMA EMOTIONAL & COMMERCIAL TEXTURE (TAILORED TO GENRE): Just like a real theatrical feature film, design the characters, relationships, and plot so the movie naturally weaves together genuine Romance / heartfelt human bonding, Action / physical confrontation & stakes, Humor / warmth, and Deep Emotions (love, betrayal, heartbreak, sacrifice, triumph) scaled realistically to the chosen genre(s). Never make the story flat or one-note.
 Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyrics, and YouTube SEO for a 40-52 scene (5-7 min) theater-style short movie (NO scenes array needed yet).
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
@@ -354,6 +355,12 @@ Genre Blend: ${projectGenre || 'World Cinema Blend'}
 Central Perspective / Vision: ${centralPerspective || 'Clear human truth & emotional payoff'}
 Logline: ${projectLogline}
 AUDIENCE CLARITY & CAUSE-AND-EFFECT RULE: Every scene MUST clearly show WHO is in the scene, WHERE they are, WHY this moment happens right after the previous scene, and WHAT changes — zero confusing jumps so viewers follow the story effortlessly.
+REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical feature film, naturally balance Romance/affectionate bonding, Action/physical conflict (grounded chases, confrontations, fights, or tense standoffs suited to the genre), light Warmth/Humor, and Deep Human Emotions (joy, heartbreak, betrayal, sacrifice, tears, triumph) across the arc:
+- Scenes 1–13: Warmth, charm/romance or deep family bond + inciting danger/conflict.
+- Scenes 14–25: Emotional/romantic Song Montage (14–18), followed by rising suspense, betrayal, or physical confrontation.
+- Scenes 26–39: Deep emotional turning point (heartbreak/vulnerability) + high-stakes action, chase, or dramatic showdown.
+- Scenes 40–52: Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
+Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
