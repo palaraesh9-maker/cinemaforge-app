@@ -344,26 +344,24 @@ app.post('/api/generate-movie-part2', async (req, res) => {
     const startNote = startNum === 1
       ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen.").'
       : '';
-    const endingNote = endNum >= 50
-      ? `Conclude the story naturally between Scenes ${startNum} and 52, finishing with the final Resolution and End Credits (16:9 end credits card).`
-      : endNum >= 40
-        ? 'If the story needs more room for the climax & resolution, end Scene 40 at a dramatic cliffhanger WITHOUT End Credits; otherwise finish with End Credits at Scene 40.'
-        : `Continue the story naturally from Scene ${startNum} to ${endNum} (include Song Montage visuals in Scenes 14-18 with silent audio).`;
+    const endingNote = startNum <= 20
+      ? `Develop Act 1 naturally from Scene ${startNum} (including Song Montage visuals around Scenes 14-18 with soft ambient audio). Set "storyComplete": false.`
+      : `Let the story breathe naturally at theatrical pacing (there is NO rigid 52-scene limit — a story can conclude naturally at 35, 48, 60, or 70+ scenes depending on what the plot genuinely needs). If the climax, emotional resolution, and 16:9 End Credits card naturally conclude within this batch, end with End Credits and set "storyComplete": true. Otherwise, end on a strong turning point WITHOUT End Credits and set "storyComplete": false.`;
 
-    const promptPart2 = `Continue the 40-52 scene Google Flow feature short movie "${projectTitle}".
+    const promptPart2 = `Continue the Google Flow theatrical feature movie "${projectTitle}".
 Genre Blend: ${projectGenre || 'World Cinema Blend'}
 Central Perspective / Vision: ${centralPerspective || 'Clear human truth & emotional payoff'}
 Logline: ${projectLogline}
 AUDIENCE CLARITY & CAUSE-AND-EFFECT RULE: Every scene MUST clearly show WHO is in the scene, WHERE they are, WHY this moment happens right after the previous scene, and WHAT changes — zero confusing jumps so viewers follow the story effortlessly.
-REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical feature film, naturally balance Romance/affectionate bonding, Action/physical conflict (grounded chases, confrontations, fights, or tense standoffs suited to the genre), light Warmth/Humor, and Deep Human Emotions (joy, heartbreak, betrayal, sacrifice, tears, triumph) across the arc:
-- Scenes 1–13: Warmth, charm/romance or deep family bond + inciting danger/conflict.
-- Scenes 14–25: Emotional/romantic Song Montage (14–18), followed by rising suspense, betrayal, or physical confrontation.
-- Scenes 26–39: Deep emotional turning point (heartbreak/vulnerability) + high-stakes action, chase, or dramatic showdown.
-- Scenes 40–52: Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
+REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical feature film, naturally balance Romance/affectionate bonding, Action/physical conflict (grounded chases, confrontations, fights, or tense standoffs suited to the genre), light Warmth/Humor, and Deep Human Emotions (joy, heartbreak, betrayal, sacrifice, tears, triumph) across the story's natural arc:
+- Act 1 (Early scenes): Warmth, charm/romance or deep family bond + inciting danger/conflict.
+- Song & Rising Stakes: Emotional/romantic Song Montage, followed by rising suspense, betrayal, or physical confrontation.
+- Mid-to-Late Turning Points: Deep emotional vulnerability (heartbreak/sacrifice) + high-stakes action, chase, or dramatic showdown.
+- Climax & Catharsis (Final scenes): Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
 Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
-Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
+Now generate the next 12 to 20 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
@@ -373,6 +371,7 @@ Follow ALL strict rules:
 - Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts").
 Return ONLY valid JSON:
 {
+  "storyComplete": false,
   "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
@@ -383,7 +382,7 @@ Return ONLY valid JSON:
       sceneNumber: String(startNum + idx).padStart(2, '0'),
       flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
     }));
-    res.json({ scenes: added });
+    res.json({ scenes: added, storyComplete: Boolean(part2.storyComplete) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
