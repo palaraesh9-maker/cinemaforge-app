@@ -2056,11 +2056,13 @@
           <label class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
             📤 Upload Clip for Scene ${num} <input id="queue-direct-upload" type="file" accept="video/mp4" class="hidden" />
           </label>
+          ${(isUploaded || (window._localClipUrls && window._localClipUrls[num])) ? `<button type="button" id="queue-watch-clip-btn" class="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 font-bold text-xs cursor-pointer">▶️ ${state.lang === 'ml' ? 'ക്ലിപ്പ് കാണുക' : 'Watch Clip'}</button>` : ''}
           <button type="button" id="queue-remove-btn" class="px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold text-xs cursor-pointer">
             🗑️ ${state.lang === 'ml' ? 'നീക്കം ചെയ്യുക' : 'Remove'}
           </button>
           <span id="queue-upload-status" class="text-xs text-slate-300"></span>
         </div>
+        <div id="queue-video-preview-box" class="hidden mt-2"></div>
       `;
 
       document.getElementById('queue-copy-img-btn')?.addEventListener('click', () => {
@@ -2086,6 +2088,18 @@
         renderFlowQueue();
         showToast(state.lang === 'ml' ? 'സീൻ നീക്കം ചെയ്തു (ക്ലിപ്പ് നമ്പറുകൾ ഓട്ടോമാറ്റിക്കായി പൊരുത്തപ്പെടുത്തി!)' : 'Scene removed (clip numbers preserved!)');
       });
+      document.getElementById('queue-watch-clip-btn')?.addEventListener('click', () => {
+        const box = document.getElementById('queue-video-preview-box');
+        if (!box) return;
+        if (!box.classList.contains('hidden')) {
+          box.innerHTML = '';
+          box.classList.add('hidden');
+          return;
+        }
+        const src = (window._localClipUrls && window._localClipUrls[num]) || `/api/clip-video/${num}_clip.mp4?fresh=1&t=${Date.now()}`;
+        box.innerHTML = `<video controls playsinline autoplay class="w-full max-h-60 rounded-lg bg-black border border-slate-700" src="${src}"></video>`;
+        box.classList.remove('hidden');
+      });
       document.getElementById('queue-copy-open-btn')?.addEventListener('click', () => {
         copyText(promptText);
         showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു! Flow തുറക്കുന്നു...` : `Scene ${num} prompt copied! Opening Google Flow...`);
@@ -2104,7 +2118,11 @@
           const res = await fetch('/api/upload-assets', { method: 'POST', body: fd });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Upload failed');
-          if (!state.uploadedClips.includes(`${num}_clip.mp4`)) state.uploadedClips.push(`${num}_clip.mp4`);
+          window._localClipUrls = window._localClipUrls || {};
+          window._localClipUrls[num] = URL.createObjectURL(file);
+          window._localClipUrls = window._localClipUrls || {};
+        window._localClipUrls[num] = URL.createObjectURL(file);
+        if (!state.uploadedClips.includes(`${num}_clip.mp4`)) state.uploadedClips.push(`${num}_clip.mp4`);
           sc.stage = 'Completed';
           saveState();
           showDoneModal('🎉 ക്ലിപ്പ് അപ്‌ലോഡ് പൂർത്തിയായി!', `Scene ${num} വീഡിയോ (${num}_clip.mp4) സ്റ്റുഡിയോയിലേക്ക് സേവ് ചെയ്തു.`);
@@ -2419,16 +2437,30 @@
                 <label class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
                   📤 Upload Clip ${num} <input type="file" accept="video/mp4" class="hidden" onchange="window._uploadBatchClip(this, ${sceneIdx})" />
                 </label>
+                ${(state.uploadedClips.some((fn) => fn.startsWith(num)) || (window._localClipUrls && window._localClipUrls[num])) ? `<button type="button" onclick="window._toggleBatchClipPreview('${num}', ${sceneIdx})" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 text-[11px] font-bold cursor-pointer">▶️ ${state.lang === 'ml' ? 'ക്ലിപ്പ് കാണുക' : 'Watch Clip'}</button>` : ''}
                 <button type="button" onclick="window._removeBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300 text-[11px] font-semibold cursor-pointer">🗑️ ${state.lang === 'ml' ? 'നീക്കം ചെയ്യുക' : 'Remove'}</button>
                 ${sceneIdx > 0 && window._lastFrameUrls?.[String(sceneIdx).padStart(2, '0')] ? `<a href="${window._lastFrameUrls[String(sceneIdx).padStart(2, '0')]}" download="scene_${String(sceneIdx).padStart(2, '0')}_last_frame.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 text-[11px] font-semibold">🎞️ Use Scene ${String(sceneIdx).padStart(2, '0')} Last Frame</a>` : ''}
               </div>
             </div>
+            <div id="batch-clip-preview-${sceneIdx}" class="hidden"></div>
             <pre class="text-[10px] text-slate-300 bg-slate-900 rounded p-2 max-h-28 overflow-y-auto whitespace-pre-wrap">${vidPrompt.replace(/</g, '&lt;')}</pre>
           </div>
         `;
       }).join('');
     }
     window._selectBatch = (b) => { currentBatchIdx = b; renderBatchUI(); };
+    window._toggleBatchClipPreview = (num, sceneIdx) => {
+      const box = document.getElementById(`batch-clip-preview-${sceneIdx}`);
+      if (!box) return;
+      if (!box.classList.contains('hidden')) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+      }
+      const src = (window._localClipUrls && window._localClipUrls[num]) || `/api/clip-video/${num}_clip.mp4?fresh=1&t=${Date.now()}`;
+      box.innerHTML = `<video controls playsinline autoplay class="w-full max-h-56 rounded-lg bg-black border border-slate-700" src="${src}"></video>`;
+      box.classList.remove('hidden');
+    };
     window._removeBatchScene = (idx) => {
       ensureClipNums();
       state.scenes.splice(idx, 1);
