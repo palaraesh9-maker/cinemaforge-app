@@ -840,12 +840,22 @@
     let state = loadState();
     let previewIndex = 0;
 
+    function ensureClipNums() {
+      (state.scenes || []).forEach((s, i) => {
+        if (!s.clipNum) s.clipNum = String(i + 1).padStart(2, '0');
+      });
+    }
+    function getClipNum(sc, idx) {
+      return String(sc?.clipNum || (idx + 1)).padStart(2, '0');
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.scenes)) {
+            parsed.scenes.forEach((s, i) => { if (!s.clipNum) s.clipNum = String(i + 1).padStart(2, '0'); });
             return { ...DEFAULT_STATE, ...parsed };
           }
         }
@@ -1260,10 +1270,12 @@
         delBtn.className = 'rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer';
         delBtn.textContent = t.remove;
         delBtn.addEventListener('click', () => {
+          ensureClipNums();
           state.scenes = state.scenes.filter((s) => s.id !== scene.id);
           saveState();
-          renderRuntime();
-          renderScenes();
+          renderAll();
+          if (typeof renderBatchUI === 'function') renderBatchUI();
+          if (typeof renderFlowQueue === 'function') renderFlowQueue();
         });
 
         actions.appendChild(copyBtn);
@@ -1340,6 +1352,7 @@
     }
 
     function renderAll() {
+      ensureClipNums();
       renderLanguage();
       renderTabs();
       renderRuntime();
@@ -1989,13 +2002,15 @@
       if (queueIndex < 0) queueIndex = 0;
 
       sel.innerHTML = state.scenes.map((s, i) => {
-        const num = String(i + 1).padStart(2, '0');
+        const disp = String(i + 1).padStart(2, '0');
+        const num = getClipNum(s, i);
         const done = state.uploadedClips.some((fn) => fn.startsWith(num));
-        return `<option value="${i}" ${i === queueIndex ? 'selected' : ''}>${done ? '✅' : '⏳'} ${num}. ${s.title || 'Scene ' + num}</option>`;
+        return `<option value="${i}" ${i === queueIndex ? 'selected' : ''}>${done ? '✅' : '⏳'} ${disp}. ${s.title || 'Scene ' + disp}</option>`;
       }).join('');
 
       const sc = state.scenes[queueIndex];
-      const num = String(queueIndex + 1).padStart(2, '0');
+      const dispNum = String(queueIndex + 1).padStart(2, '0');
+      const num = getClipNum(sc, queueIndex);
       const isUploaded = state.uploadedClips.some((fn) => fn.startsWith(num));
       const isSilent = queueIndex === 0 || queueIndex === state.scenes.length - 1 || /none\s*\(/i.test(sc.dialogue || '');
       const promptText = sc.flowFormatted || [
@@ -2008,7 +2023,7 @@
 
       card.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs font-bold text-white">Scene ${num}: ${sc.title || ''} ${isUploaded ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">✅ Uploaded</span>' : ''}</div>
+          <div class="text-xs font-bold text-white">Scene ${dispNum}: ${sc.title || ''} ${isUploaded ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">✅ Uploaded</span>' : ''}</div>
           <div class="flex flex-wrap gap-1.5 text-[11px]">
             <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300">16:9 • Veo 3.1 Lite (10 cr)</span>
             <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-sky-300">${sc.continuityMode || 'Ingredients (Character Lock)'}</span>
@@ -2041,6 +2056,9 @@
           <label class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
             📤 Upload Clip for Scene ${num} <input id="queue-direct-upload" type="file" accept="video/mp4" class="hidden" />
           </label>
+          <button type="button" id="queue-remove-btn" class="px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold text-xs cursor-pointer">
+            🗑️ ${state.lang === 'ml' ? 'നീക്കം ചെയ്യുക' : 'Remove'}
+          </button>
           <span id="queue-upload-status" class="text-xs text-slate-300"></span>
         </div>
       `;
@@ -2057,6 +2075,16 @@
       document.getElementById('queue-copy-only-btn')?.addEventListener('click', () => {
         copyText(promptText);
         showToast(state.lang === 'ml' ? `സീൻ ${num} പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു!` : `Scene ${num} prompt copied!`);
+      });
+      document.getElementById('queue-remove-btn')?.addEventListener('click', () => {
+        ensureClipNums();
+        state.scenes.splice(queueIndex, 1);
+        if (queueIndex >= state.scenes.length) queueIndex = Math.max(0, state.scenes.length - 1);
+        saveState();
+        renderAll();
+        if (typeof renderBatchUI === 'function') renderBatchUI();
+        renderFlowQueue();
+        showToast(state.lang === 'ml' ? 'സീൻ നീക്കം ചെയ്തു (ക്ലിപ്പ് നമ്പറുകൾ ഓട്ടോമാറ്റിക്കായി പൊരുത്തപ്പെടുത്തി!)' : 'Scene removed (clip numbers preserved!)');
       });
       document.getElementById('queue-copy-open-btn')?.addEventListener('click', () => {
         copyText(promptText);
@@ -2354,7 +2382,7 @@
       const cacheBust = Date.now();
       cards.innerHTML = slice.map((sc, i) => {
         const sceneIdx = start - 1 + i;
-        const num = String(sceneIdx + 1).padStart(2, '0');
+        const num = getClipNum(sc, sceneIdx);
         const dlgClean = (sc.dialogue || '').replace(/^[^:]+:\s*/g, '').replace(/"/g, '').trim();
         const dlgWords = dlgClean && !/^none\s*\(/i.test(dlgClean) ? dlgClean.split(/\s+/).filter(Boolean).length : 0;
         const durHint = dlgWords > 0 && dlgWords <= 6 ? '⏱️ 4s/6s (or 8s Action-First)' : '⏱️ 8s • 720p';
@@ -2391,6 +2419,7 @@
                 <label class="px-2.5 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold cursor-pointer">
                   📤 Upload Clip ${num} <input type="file" accept="video/mp4" class="hidden" onchange="window._uploadBatchClip(this, ${sceneIdx})" />
                 </label>
+                <button type="button" onclick="window._removeBatchScene(${sceneIdx})" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300 text-[11px] font-semibold cursor-pointer">🗑️ ${state.lang === 'ml' ? 'നീക്കം ചെയ്യുക' : 'Remove'}</button>
                 ${sceneIdx > 0 && window._lastFrameUrls?.[String(sceneIdx).padStart(2, '0')] ? `<a href="${window._lastFrameUrls[String(sceneIdx).padStart(2, '0')]}" download="scene_${String(sceneIdx).padStart(2, '0')}_last_frame.png" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 text-[11px] font-semibold">🎞️ Use Scene ${String(sceneIdx).padStart(2, '0')} Last Frame</a>` : ''}
               </div>
             </div>
@@ -2400,6 +2429,15 @@
       }).join('');
     }
     window._selectBatch = (b) => { currentBatchIdx = b; renderBatchUI(); };
+    window._removeBatchScene = (idx) => {
+      ensureClipNums();
+      state.scenes.splice(idx, 1);
+      saveState();
+      renderAll();
+      renderBatchUI();
+      if (typeof renderFlowQueue === 'function') renderFlowQueue();
+      showToast(state.lang === 'ml' ? 'സീൻ നീക്കം ചെയ്തു! ബാക്കി ക്ലിപ്പുകളുടെ നമ്പറുകൾ തനിയെ ശരിയാകും.' : 'Scene removed! Remaining clip numbers preserved.');
+    };
     window._copyBatchImg = (idx) => {
       const sc = state.scenes?.[idx];
       if (!sc) return;
@@ -2665,7 +2703,7 @@
     window._uploadBatchClip = async (input, idx) => {
       const file = input.files?.[0];
       if (!file) return;
-      const num = String(idx + 1).padStart(2, '0');
+      const num = getClipNum(state.scenes[idx], idx);
       autoCaptureLastFrame(file, num, idx);
       showToast(`⏳ Uploading ${num}_clip.mp4...`);
       try {
