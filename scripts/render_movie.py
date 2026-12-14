@@ -121,17 +121,126 @@ def get_font(size, text=''):
             pass
     return ImageFont.load_default()
 
-def make_title_card(filename, heading, subheading=''):
-    img = Image.new('RGB', (1920, 1080), (8, 12, 24))
-    draw = ImageDraw.Draw(img)
+def pick_title_style(genre_text, title_text):
+    g_low = str(genre_text or '').lower()
+    is_ml = has_malayalam(title_text)
+    t_len = len(str(title_text or '').strip())
+    auto_pt = 96 if t_len <= 12 else (78 if t_len <= 24 else (64 if t_len <= 38 else 52))
+    if any(k in g_low for k in ['thriller', 'horror', 'crime', 'mystery', 'suspense', 'dark', 'action', 'revenge']):
+        font_name = f"{'Uroob' if is_ml else 'Montserrat'} Bold {auto_pt}"
+        return {'hex': '#F87171', 'glow': (220, 38, 38), 'ass': '&H003C2CE5', 'font': font_name, 'sub_hex': '#FDE68A'}
+    if any(k in g_low for k in ['sci-fi', 'scifi', 'cyber', 'future', 'tech', 'ai', 'space']):
+        font_name = f"{'Noto Sans Malayalam' if is_ml else 'Montserrat'} Bold {auto_pt}"
+        return {'hex': '#38BDF8', 'glow': (14, 165, 233), 'ass': '&H00F8D238', 'font': font_name, 'sub_hex': '#E0F2FE'}
+    if any(k in g_low for k in ['drama', 'family', 'emotional', 'romance']):
+        font_name = f"{'Manjari' if is_ml else 'Georgia'} Bold {auto_pt}"
+        return {'hex': '#FDE68A', 'glow': (245, 158, 11), 'ass': '&H008AE6FD', 'font': font_name, 'sub_hex': '#F8FAFC'}
+    if any(k in g_low for k in ['historical', 'period', 'court', 'legal']):
+        font_name = f"{'Rachana' if is_ml else 'Georgia'} Bold {auto_pt}"
+        return {'hex': '#FBBF24', 'glow': (217, 119, 6), 'ass': '&H0024BFFB', 'font': font_name, 'sub_hex': '#E2E8F0'}
+    font_name = f"{'Gayathri' if is_ml else 'Montserrat'} Bold {auto_pt}"
+    return {'hex': '#FBBF24', 'glow': (245, 158, 11), 'ass': '&H0024BFFB', 'font': font_name, 'sub_hex': '#F1F5F9'}
+
+def build_cinematic_title_png(out_png, heading, subheading='', genre_text=''):
+    from PIL import ImageFilter
+    style = pick_title_style(genre_text, heading)
+    raw_main = out_png.replace('.png', '_raw_main.png')
+    raw_sub = out_png.replace('.png', '_raw_sub.png')
+    subprocess.run([
+        'pango-view', '--font', style['font'],
+        '--foreground', style['hex'], '--background', 'transparent',
+        '--width', '1640', '--align', 'center',
+        '-q', '-o', raw_main, '-t', str(heading or '').strip()
+    ], check=True)
+    main_im = Image.open(raw_main).convert('RGBA')
+    canvas = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    # Subtle soft dark scrim band behind title for crisp legibility
+    scrim = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    mh = main_im.height
+    band_top = max(160, 510 - mh // 2 - 55)
+    band_bot = min(920, 510 + mh // 2 + 125)
+    sd.rectangle([(120, band_top), (1800, band_bot)], fill=(4, 7, 16, 115))
+    scrim = scrim.filter(ImageFilter.GaussianBlur(36))
+    canvas = Image.alpha_composite(canvas, scrim)
+
+    mx = (1920 - main_im.width) // 2
+    my = max(180, 500 - mh // 2)
+
+    # Colored glow + deep drop shadow
+    alpha_mask = main_im.split()[3]
+    glow_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    glow_fill = Image.new('RGBA', main_im.size, (*style['glow'], 110))
+    glow_layer.paste(glow_fill, (mx, my), alpha_mask)
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(18))
+    canvas = Image.alpha_composite(canvas, glow_layer)
+
+    shadow_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    shadow_fill = Image.new('RGBA', main_im.size, (0, 0, 0, 210))
+    shadow_layer.paste(shadow_fill, (mx + 4, my + 6), alpha_mask)
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(8))
+    canvas = Image.alpha_composite(canvas, shadow_layer)
+
+    canvas.paste(main_im, (mx, my), main_im)
+
+    # Thin metallic accent rule + subtitle
+    rule_y = my + mh + 22
+    draw = ImageDraw.Draw(canvas)
+    rule_w = min(680, max(260, main_im.width // 2))
+    draw.rectangle([(960 - rule_w // 2, rule_y), (960 + rule_w // 2, rule_y + 3)], fill=(*style['glow'], 210))
+
+    sub_txt = str(subheading or '').strip() or 'A CINEMAFORGE STUDIO PRESENTATION'
+    try:
+        sub_font = 'Noto Sans Malayalam Bold 24' if has_malayalam(sub_txt) else 'Montserrat SemiBold 22'
+        subprocess.run([
+            'pango-view', '--font', sub_font,
+            '--foreground', style['sub_hex'], '--background', 'transparent',
+            '--width', '1400', '--align', 'center',
+            '-q', '-o', raw_sub, '-t', sub_txt
+        ], check=True)
+        sub_im = Image.open(raw_sub).convert('RGBA')
+        canvas.paste(sub_im, ((1920 - sub_im.width) // 2, rule_y + 18), sub_im)
+    except Exception:
+        pass
+
+    canvas.save(out_png)
+    for tmp in (raw_main, raw_sub):
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+def make_title_card(filename, heading, subheading='', genre_text=''):
+    bg = Image.new('RGB', (1920, 1080), (7, 10, 20))
+    # Subtle radial spotlight in center
+    spot = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    from PIL import ImageFilter
+    spd = ImageDraw.Draw(spot)
+    spd.ellipse([(360, 180), (1560, 900)], fill=(28, 36, 62, 130))
+    spot = spot.filter(ImageFilter.GaussianBlur(120))
+    bg_rgba = Image.alpha_composite(bg.convert('RGBA'), spot)
+    if shutil.which('pango-view'):
+        try:
+            ov_png = filename.replace('.png', '_ov.png')
+            build_cinematic_title_png(ov_png, heading, subheading, genre_text)
+            ov = Image.open(ov_png).convert('RGBA')
+            bg_rgba = Image.alpha_composite(bg_rgba, ov)
+            os.remove(ov_png)
+            out_rgb = bg_rgba.convert('RGB')
+            d = ImageDraw.Draw(out_rgb)
+            d.rectangle([(0, 0), (1920, 138)], fill=(0, 0, 0))
+            d.rectangle([(0, 942), (1920, 1080)], fill=(0, 0, 0))
+            out_rgb.save(filename)
+            return
+        except Exception as ce:
+            print('make_title_card pango fallback:', ce)
+    draw = ImageDraw.Draw(bg)
     draw.rectangle([(0, 0), (1920, 138)], fill=(0, 0, 0))
     draw.rectangle([(0, 942), (1920, 1080)], fill=(0, 0, 0))
-    f_big = get_font(64, heading)
+    f_big = get_font(68, heading)
     f_small = get_font(34, subheading)
     draw.text((960, 480), heading[:55], fill=(251, 191, 36), font=f_big, anchor='mm')
     if subheading:
         draw.text((960, 580), subheading[:75], fill=(226, 232, 240), font=f_small, anchor='mm')
-    img.save(filename)
+    bg.save(filename)
 
 def generate_cloudflare_image(prompt, filename):
     if not (CF_ACCOUNT_ID and CF_API_TOKEN):
@@ -386,7 +495,7 @@ if images_only:
                 if is_bookend:
                     sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
                     heading = project_title if idx == 0 else title
-                    make_title_card(frame_path, heading, sub)
+                    make_title_card(frame_path, heading, sub, str(job.get('projectGenre', '')))
                 else:
                     if not force_regen and os.path.exists(frame_path) and os.path.getsize(frame_path) > 60000:
                         print(f"Skipping already-good image: {frame_path}")
@@ -455,13 +564,8 @@ for idx, sc in enumerate(scenes):
 
             if shutil.which('pango-view'):
                 try:
-                    t_font_pango = 'Noto Sans Malayalam Bold 64' if has_malayalam(project_title) else 'Arial Bold 64'
-                    subprocess.run([
-                        'pango-view', '--font', t_font_pango,
-                        '--foreground', title_hex, '--background', 'transparent',
-                        '--width', '1720', '--align', 'center',
-                        '-q', '-o', title_png_path, '-t', project_title
-                    ], check=True)
+                    sub_line = str(job.get('projectGenre', '') or 'A CINEMAFORGE STUDIO FILM')
+                    build_cinematic_title_png(title_png_path, project_title, sub_line, str(job.get('projectGenre', '')))
                     if os.path.exists(title_png_path):
                         use_pango_title = True
                 except Exception as pe:
