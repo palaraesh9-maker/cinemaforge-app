@@ -2543,7 +2543,7 @@
       const vpSafe = vp && !/(continuous shot|natural 8-second motion)/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
       const dlgLine = formatFlowDialogue(sc.dialogue, sc);
       const negBase = (sc.negativePrompt || 'blurry, distorted facial features, shaky cam').trim();
-      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator']
+      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator', 'floating musical instruments', 'trumpets', 'horns']
         .filter((t) => !negBase.toLowerCase().includes(t.toLowerCase()));
       const negSafe = extraNeg.length ? `${negBase}, ${extraNeg.join(', ')}` : negBase;
       return [
