@@ -835,6 +835,7 @@ app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 100 }, 
     const clips = req.files?.clips || [];
     for (const file of clips) {
       const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+      clipPreviewCache.delete(`${ghRepo}:${safeName}`);
       await pushFile(`uploaded_clips/${safeName}`, file.buffer);
     }
     const songFiles = req.files?.song || [];
@@ -920,6 +921,52 @@ app.get('/api/ref-image/:name', async (req, res) => {
     const buf = Buffer.from(await r.arrayBuffer());
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(buf);
+  } catch (e) {
+    res.status(500).end();
+  }
+});
+
+
+const clipPreviewCache = new Map();
+app.get('/api/clip-video/:name', async (req, res) => {
+  const ghToken = process.env.GITHUB_TOKEN;
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  const safeName = String(req.params.name || '').replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!ghToken || !safeName) return res.status(404).end();
+  try {
+    const cacheKey = `${ghRepo}:${safeName}`;
+    let buf = null;
+    const cached = clipPreviewCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts) < 180000 && !req.query.fresh) {
+      buf = cached.buf;
+    } else {
+      const r = await fetch(`https://api.github.com/repos/${ghRepo}/contents/uploaded_clips/${safeName}`, {
+        headers: { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'CinemaForge-App' }
+      });
+      if (!r.ok) return res.status(404).end();
+      buf = Buffer.from(await r.arrayBuffer());
+      if (clipPreviewCache.size > 12) clipPreviewCache.clear();
+      clipPreviewCache.set(cacheKey, { buf, ts: Date.now() });
+    }
+    const total = buf.length;
+    const range = req.headers.range;
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cache-Control', 'no-cache');
+    if (range) {
+      const m = range.match(/bytes=(\d+)-(\d*)/);
+      const start = m ? parseInt(m[1], 10) : 0;
+      const end = m && m[2] ? Math.min(total - 1, parseInt(m[2], 10)) : total - 1;
+      if (start >= total || start > end) {
+        return res.status(416).set('Content-Range', `bytes */${total}`).end();
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', end - start + 1);
+      return res.send(buf.subarray(start, end + 1));
+    }
+    res.setHeader('Content-Length', total);
     res.send(buf);
   } catch (e) {
     res.status(500).end();
