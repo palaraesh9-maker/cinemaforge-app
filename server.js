@@ -252,7 +252,7 @@ app.get('/api/trends/today', async (req, res) => {
 // Generate 40-Scene (8s each = 5m 20s) Google Flow Pro Production Package
 app.post('/api/generate-movie', async (req, res) => {
   try {
-    let { topic, language = 'ml' } = req.body || {};
+    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '' } = req.body || {};
     let pickedTrend = topic;
     let liveTrendsList = [];
 
@@ -270,8 +270,18 @@ app.post('/api/generate-movie', async (req, res) => {
         ? `Today's top YouTube trends by views: ${liveTrendsList.slice(0, 6).map((t) => `"${t.title}" (${t.views} views)`).join('; ')}. Pick the ONE trend with highest YouTube storytelling & fast-monetization potential (avoiding copyrighted news/defamation, making a 100% original dramatic thriller/emotional story).`
         : `Pick a viral 2026 YouTube storytelling theme ideal for fast monetization.`;
 
-    const promptPart1 = `You are an Academy-Award-winning Hollywood feature-film director and screenwriter crafting a 100% theatrical Hollywood-grade movie (whether dialogue is in Malayalam or English): gripping 3-act screenwriting, realistic human flaws & emotional depth, ARRI Alexa 65 anamorphic cinematography, and theatrical sound design.
+    const allGenres = [primaryGenre, ...(Array.isArray(blendGenres) ? blendGenres : [])].filter(Boolean);
+    const genreDirective = allGenres.length > 0
+      ? `GENRE & MULTI-THEME BLEND: Seamlessly blend ${allGenres.join(' + ')} into ONE cohesive world-cinema story (like modern global cinema where genres amplify each other naturally).`
+      : 'GENRE: Pick a compelling modern world-cinema multi-genre blend (e.g., Emotional Drama + Mystery Thriller).';
+    const perspDirective = perspective && perspective.trim()
+      ? `CENTRAL PERSPECTIVE / VISION (MUST DRIVE EVERY ACT): "${perspective.trim()}".`
+      : 'CENTRAL PERSPECTIVE / VISION: Establish a crystal-clear, memorable human/philosophical perspective ("centralPerspective") that every scene builds toward.';
+
+    const promptPart1 = `You are an Academy-Award-winning world-cinema feature-film director and screenwriter crafting a 100% theatrical movie (whether dialogue is in Malayalam or English): crystal-clear storytelling that audiences follow effortlessly, gripping 3-act cause-and-effect structure, realistic human flaws & emotional depth, ARRI Alexa 65 anamorphic cinematography, and theatrical sound design.
 ${trendContext}
+${genreDirective}
+${perspDirective}
 Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyrics, and YouTube SEO for a 40-52 scene (5-7 min) theater-style short movie (NO scenes array needed yet).
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
@@ -283,6 +293,7 @@ Return ONLY valid JSON:
   "selectedTrend": "string",
   "projectTitle": "string",
   "projectGenre": "string",
+  "centralPerspective": "string",
   "projectLogline": "string",
   "continuityBible": {
     "characters": [{"name": "string", "sheetName": "string", "role": "string", "appearance": "string", "outfit": "string", "voiceProfile": "string", "sheetPrompt": "string", "wardrobeSwapPrompt": "string"}],
@@ -322,7 +333,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -338,8 +349,11 @@ app.post('/api/generate-movie-part2', async (req, res) => {
         ? 'If the story needs more room for the climax & resolution, end Scene 40 at a dramatic cliffhanger WITHOUT End Credits; otherwise finish with End Credits at Scene 40.'
         : `Continue the story naturally from Scene ${startNum} to ${endNum} (include Song Montage visuals in Scenes 14-18 with silent audio).`;
 
-    const promptPart2 = `Continue the 40-scene Google Flow short movie "${projectTitle}".
+    const promptPart2 = `Continue the 40-52 scene Google Flow feature short movie "${projectTitle}".
+Genre Blend: ${projectGenre || 'World Cinema Blend'}
+Central Perspective / Vision: ${centralPerspective || 'Clear human truth & emotional payoff'}
 Logline: ${projectLogline}
+AUDIENCE CLARITY & CAUSE-AND-EFFECT RULE: Every scene MUST clearly show WHO is in the scene, WHERE they are, WHY this moment happens right after the previous scene, and WHAT changes — zero confusing jumps so viewers follow the story effortlessly.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
@@ -348,7 +362,7 @@ Follow ALL strict rules:
 - Beat-paced spoken dialogue inside "..." (aim for 6-14 words in natural conversational Malayalam; if a line is short, add a natural dramatic pause "..." followed by a 2-3 word emotional confirmation like "ഇനി സത്യത്തിന്റെ വഴി മാത്രം... അതാണ് ശരി" so Veo 3 paces it cleanly over 4-6s without leaving dead air). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and lips closed. If 2 characters exchange lines in one 8s clip, keep total words across both lines to 11-16 words with explicit turn order ("First, X speaks... Then Y replies..."). NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
-- Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx so Google Flow generates matching BGM.
+- Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx — NEVER mention musical instruments (trumpets, horns, violins, guitars) inside imagePrompt or videoPrompt so Flow does not draw floating instruments.
 - Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts").
 Return ONLY valid JSON:
 {
