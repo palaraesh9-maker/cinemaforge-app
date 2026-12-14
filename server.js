@@ -366,7 +366,7 @@ Last completed scene: ${lastScene}.
 Now generate ONLY Scenes ${startNum} to ${endNum} (${endNum - startNum + 1} scenes, EVERY scene is 8 seconds). ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
-- Beat-paced spoken dialogue inside "..." (aim for 6-14 words in natural conversational Malayalam; if a line is short, add a natural dramatic pause "..." followed by a 2-3 word emotional confirmation like "ഇനി സത്യത്തിന്റെ വഴി മാത്രം... അതാണ് ശരി" so Veo 3 paces it cleanly over 4-6s without leaving dead air). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and lips closed. If 2 characters exchange lines in one 8s clip, keep total words across both lines to 11-16 words with explicit turn order ("First, X speaks... Then Y replies..."). NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
+- 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
 - Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx — NEVER mention musical instruments (trumpets, horns, violins, guitars) inside imagePrompt or videoPrompt so Flow does not draw floating instruments.
@@ -481,7 +481,7 @@ app.post('/api/polish-prompt', async (req, res) => {
       .map((c) => `${c.name} (${c.sheetName || ''}): ${c.appearance || ''}, ${c.outfit || ''}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
     const langRule = language === 'ml'
-      ? 'Natural everyday spoken Malayalam (സംസാരഭാഷ, pure Malayalam Unicode script only, 6-14 words with a natural dramatic pause (...) before a short emotional closer when needed so it paces smoothly over 4-6s, clean ending punctuation . ? !)'
+      ? 'Natural everyday spoken Malayalam (സംസാരഭാഷ, pure Malayalam Unicode script only, 13-18 words for 1 speaker OR 15-20 combined words across 2 speakers, paced with natural breath pauses (...) to fill 7.5-7.9 seconds cleanly, ending with . ? !)'
       : 'Natural spoken English (10-16 words)';
     const prompt = `Upgrade this single 8-second Google Flow movie scene to Hollywood director-grade detail.
 CHARACTERS: ${charSummary}
@@ -496,7 +496,7 @@ BGM: ${scene.bgmCue || ''}
 
 Rules:
 1. Keep the exact plot beat, characters, and wardrobe, but enrich videoPrompt with clear physical action, subtle micro-expressions, motivated lighting, and exact camera stability ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts"). Never use "off-camera".
-2. If 2 characters are in frame and 1 speaks, have the other listen attentively with subtle facial reactions and closed lips. If 2 speak in turn, keep combined words 11-16 words with clear turn order.
+2. Pace spoken dialogue to fill ~7.5-7.9 seconds cleanly at an unhurried natural speed. If 2 characters are in frame and 1 speaks, have the other listen attentively with subtle facial reactions and closed lips. If 2 speak in turn in the same frame, format as 2 lines totaling 15-20 combined words with clear turn order (0-3.9s first speaker, 4.0-7.9s reply).
 3. Dialogue language: ${langRule}.
 Return ONLY valid JSON:
 {"imagePrompt":"string","videoPrompt":"string","dialogue":"string","sfx":"string","bgmCue":"string","negativePrompt":"string"}`;
