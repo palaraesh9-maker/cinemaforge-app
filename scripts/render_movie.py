@@ -771,6 +771,32 @@ try:
 except Exception as se:
     print('Shorts Teaser skipped:', se)
 
-thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic movie poster for {project_title}"
-fetch_scene_image(thumb_prompt, 'output/Thumbnail.png', 9999, project_title)
+thumb_prompt = yt.get('thumbnailConcept') or f"Dramatic cinematic movie poster scene for {project_title}"
+thumb_clean_prompt = f"16:9 ultra-dramatic high-CTR YouTube movie thumbnail background, intense emotional close-up expression with vibrant rim lighting and dark atmospheric lower-third space, strictly NO text, NO letters, NO words, NO logos: {thumb_prompt}"
+thumb_refs = [c['raw_url'] for c in char_entries[:1] if c.get('raw_url') and os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
+fetch_scene_image(thumb_clean_prompt, 'output/Thumbnail_bg.png', 9999, project_title, ref_urls=thumb_refs)
+try:
+    bg_im = Image.open('output/Thumbnail_bg.png').convert('RGBA').resize((1280, 720), Image.Resampling.LANCZOS)
+    # Dark bottom vignette for crisp title readability on mobile YouTube feeds
+    grad = Image.new('RGBA', (1280, 720), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(grad)
+    for yy in range(360, 720):
+        alpha = int(215 * ((yy - 360) / 360.0) ** 1.35)
+        gdraw.line([(0, yy), (1280, yy)], fill=(6, 10, 20, alpha))
+    bg_im = Image.alpha_composite(bg_im, grad)
+    if project_title:
+        ttl_png = 'output/thumb_title.png'
+        sub_txt = f"{job.get('projectGenre', '4K AI Cinema')}  •  4K"
+        if build_cinematic_title_png(project_title, sub_txt, str(job.get('projectGenre', '')), ttl_png, width=1280, height=720):
+            ov = Image.open(ttl_png).convert('RGBA')
+            # Shift title overlay slightly down into the lower third for YouTube Thumbnail composition
+            shifted = Image.new('RGBA', (1280, 720), (0, 0, 0, 0))
+            shifted.paste(ov, (0, 145), ov)
+            bg_im = Image.alpha_composite(bg_im, shifted)
+    bg_im.convert('RGB').save('output/Thumbnail.png', format='PNG')
+    print('Generated High-CTR Theatrical Thumbnail.png!')
+except Exception as te:
+    print('Thumbnail composite fallback:', te)
+    if os.path.exists('output/Thumbnail_bg.png'):
+        shutil.copy2('output/Thumbnail_bg.png', 'output/Thumbnail.png')
 print('4K Master Render Complete!')
