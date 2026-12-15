@@ -182,6 +182,23 @@
             </select>
           </div>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <div>
+            <label for="story-format-select" class="block text-[11px] font-semibold text-rose-300 mb-1">📺 ഫോർമാറ്റ് (Movie / Series)</label>
+            <select id="story-format-select" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-rose-400">
+              <option value="movie">🎬 Single Movie (ഒറ്റ സിനിമ)</option>
+              <option value="series">📺 Web Series (സീരീസ് / എപ്പിസോഡ്)</option>
+            </select>
+          </div>
+          <div id="series-ep-box" class="hidden">
+            <label for="series-episode-num" class="block text-[11px] font-semibold text-amber-300 mb-1">🔢 എപ്പിസോഡ് നമ്പർ (Episode #)</label>
+            <input id="series-episode-num" type="number" min="1" value="1" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div id="series-name-box" class="hidden">
+            <label for="series-name-input" class="block text-[11px] font-semibold text-sky-300 mb-1">🏷️ സീരീസ് പേര് (Series Name)</label>
+            <input id="series-name-input" type="text" placeholder="ഉദാ: അദൃശ്യ ഫയലുകൾ..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
         <div>
           <label for="movie-perspective-input" class="block text-[11px] font-semibold text-purple-300 mb-1">🎯 സിനിമയുടെ കാഴ്ചപ്പാട് / സന്ദേശം (Central Perspective — Optional)</label>
           <input id="movie-perspective-input" type="text" placeholder="ഉദാ: സത്യം എത്ര മൂടിവെച്ചാലും ഒടുവിൽ പുറത്തുവരും / AI മനുഷ്യബന്ധങ്ങളെ മാറ്റിമറിക്കുമ്പോൾ..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400" />
@@ -197,9 +214,14 @@
             <p id="stepwise-gen-status" class="text-xs font-bold text-emerald-300">✅ Step 1 Complete!</p>
             <p id="stepwise-gen-sub" class="text-[11px] text-slate-400">Tap Continue to generate the next batch of scenes.</p>
           </div>
-          <button type="button" id="stepwise-continue-btn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
-            ▶ Continue → Step 2 (Scenes 1–20)
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="stepwise-continue-btn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+              ▶ Continue → Step 2 (Scenes 1–20)
+            </button>
+            <button type="button" id="next-episode-btn" class="hidden px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs cursor-pointer">
+              📺 Next Episode → (അടുത്ത എപ്പിസോഡ്)
+            </button>
+          </div>
         </div>
         <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1669,7 +1691,59 @@
         btn.textContent = state.lang === 'ml' ? '▶ Continue → Tab 2: പാട്ടും കഥാപാത്രങ്ങളും' : '▶ Continue → Tab 2: Cast & Songs';
         btn.dataset.mode = 'nextTab';
       }
+      const nextEpBtn = document.getElementById('next-episode-btn');
+      if (nextEpBtn) {
+        const isSeries = (state.storyFormat || document.getElementById('story-format-select')?.value) === 'series';
+        if (isSeries && hasCredits) nextEpBtn.classList.remove('hidden');
+        else nextEpBtn.classList.add('hidden');
+      }
     }
+
+    function syncSeriesFormatUI() {
+      const fmt = document.getElementById('story-format-select')?.value || 'movie';
+      const epBox = document.getElementById('series-ep-box');
+      const nameBox = document.getElementById('series-name-box');
+      if (epBox) epBox.classList.toggle('hidden', fmt !== 'series');
+      if (nameBox) nameBox.classList.toggle('hidden', fmt !== 'series');
+    }
+    document.getElementById('story-format-select')?.addEventListener('change', () => {
+      state.storyFormat = document.getElementById('story-format-select').value;
+      syncSeriesFormatUI();
+      saveState();
+      renderStepwiseBar();
+    });
+    document.getElementById('next-episode-btn')?.addEventListener('click', () => {
+      const lastSc = (state.scenes || []).slice(-2).map((s) => `${s.title}: ${s.dialogue || s.videoPrompt || ''}`).join(' | ');
+      state.previousCliffhanger = lastSc;
+      state.episodeNumber = (Number(state.episodeNumber || 1) + 1);
+      const epIn = document.getElementById('series-episode-num');
+      if (epIn) epIn.value = state.episodeNumber;
+      const baseSeries = state.seriesName || state.projectTitle.split(':')[0].trim();
+      state.seriesName = baseSeries;
+      state.projectTitle = `${baseSeries} — Episode ${state.episodeNumber}`;
+      state.scenes = [];
+      state.storyComplete = false;
+      state.uploadedClips = [];
+      saveState();
+      renderAll();
+      renderStepwiseBar();
+      showToast(state.lang === 'ml'
+        ? `📺 Episode ${state.episodeNumber} തയ്യാറാണ്! പഴയ കഥാപാത്രങ്ങളെ നിലനിർത്തി സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.`
+        : `📺 Episode ${state.episodeNumber} initialized with same cast! Tap Continue to generate scenes.`);
+    });
+    if (state.storyFormat) {
+      const fEl = document.getElementById('story-format-select');
+      if (fEl) fEl.value = state.storyFormat;
+    }
+    if (state.episodeNumber) {
+      const eEl = document.getElementById('series-episode-num');
+      if (eEl) eEl.value = state.episodeNumber;
+    }
+    if (state.seriesName) {
+      const nEl = document.getElementById('series-name-input');
+      if (nEl) nEl.value = state.seriesName;
+    }
+    syncSeriesFormatUI();
 
     document.getElementById('ai-generate-btn').addEventListener('click', async () => {
       const btn = document.getElementById('ai-generate-btn');
@@ -1690,7 +1764,16 @@
           method: 'POST',
           signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, language: state.lang, primaryGenre, blendGenres, perspective })
+          body: JSON.stringify({
+            topic,
+            language: state.lang,
+            primaryGenre,
+            blendGenres,
+            perspective,
+            storyFormat: document.getElementById('story-format-select')?.value || 'movie',
+            episodeNumber: Number(document.getElementById('series-episode-num')?.value || 1),
+            seriesName: document.getElementById('series-name-input')?.value?.trim() || ''
+          })
         });
         clearTimeout(timer);
         const movie = await res.json();
@@ -1700,6 +1783,9 @@
         state.projectTitle = movie.projectTitle || state.projectTitle;
         state.projectGenre = movie.projectGenre || state.projectGenre;
         state.centralPerspective = movie.centralPerspective || document.getElementById('movie-perspective-input')?.value?.trim() || '';
+        state.storyFormat = document.getElementById('story-format-select')?.value || 'movie';
+        state.episodeNumber = Number(document.getElementById('series-episode-num')?.value || 1);
+        state.seriesName = document.getElementById('series-name-input')?.value?.trim() || movie.seriesName || '';
         state.projectLogline = movie.projectLogline || state.projectLogline;
         state.scenes = [];
         state.storyComplete = false;
@@ -1757,8 +1843,12 @@
           body: JSON.stringify({
             projectTitle: state.projectTitle,
             projectLogline: state.projectLogline,
-            projectGenre: state.projectGenre || '',
+            projectGenre: state.projectGenre || '', storyFormat: state.storyFormat || 'movie', episodeNumber: state.episodeNumber || 1,
             centralPerspective: state.centralPerspective || '',
+            storyFormat: state.storyFormat || document.getElementById('story-format-select')?.value || 'movie',
+            episodeNumber: state.episodeNumber || Number(document.getElementById('series-episode-num')?.value || 1),
+            seriesName: state.seriesName || document.getElementById('series-name-input')?.value?.trim() || '',
+            previousCliffhanger: state.previousCliffhanger || '',
             continuityBible: state.continuityBible || {},
             lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
             startNum,
