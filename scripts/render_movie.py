@@ -126,16 +126,16 @@ def pick_title_style(genre_text, title_text):
     is_ml = has_malayalam(title_text)
     t_len = len(str(title_text or '').strip())
     auto_pt = 96 if t_len <= 12 else (78 if t_len <= 24 else (64 if t_len <= 38 else 52))
-    if any(k in g_low for k in ['thriller', 'horror', 'crime', 'mystery', 'suspense', 'dark', 'action', 'revenge']):
+    if any(k in g_low for k in ['thriller', 'horror', 'crime', 'mystery', 'suspense', 'dark', 'action', 'revenge', 'paranormal', 'spy', 'unsolved']):
         font_name = f"{'Uroob' if is_ml else 'Montserrat'} Bold {auto_pt}"
         return {'hex': '#F87171', 'glow': (220, 38, 38), 'ass': '&H003C2CE5', 'font': font_name, 'sub_hex': '#FDE68A'}
     if any(k in g_low for k in ['sci-fi', 'scifi', 'cyber', 'future', 'tech', 'ai', 'space']):
         font_name = f"{'Noto Sans Malayalam' if is_ml else 'Montserrat'} Bold {auto_pt}"
         return {'hex': '#38BDF8', 'glow': (14, 165, 233), 'ass': '&H00F8D238', 'font': font_name, 'sub_hex': '#E0F2FE'}
-    if any(k in g_low for k in ['drama', 'family', 'emotional', 'romance']):
+    if any(k in g_low for k in ['drama', 'family', 'emotional', 'romance', 'friendship', 'feel-good', 'musical', 'biopic']):
         font_name = f"{'Manjari' if is_ml else 'Georgia'} Bold {auto_pt}"
         return {'hex': '#FDE68A', 'glow': (245, 158, 11), 'ass': '&H008AE6FD', 'font': font_name, 'sub_hex': '#F8FAFC'}
-    if any(k in g_low for k in ['historical', 'period', 'court', 'legal']):
+    if any(k in g_low for k in ['historical', 'period', 'court', 'legal', 'adventure', 'expedition', 'hidden', 'unseen', 'fantasy', 'mythological', 'epic']):
         font_name = f"{'Rachana' if is_ml else 'Georgia'} Bold {auto_pt}"
         return {'hex': '#FBBF24', 'glow': (217, 119, 6), 'ass': '&H0024BFFB', 'font': font_name, 'sub_hex': '#E2E8F0'}
     font_name = f"{'Gayathri' if is_ml else 'Montserrat'} Bold {auto_pt}"
@@ -563,7 +563,7 @@ for idx, sc in enumerate(scenes):
                 title_bgr, title_hex = '&H003C2CE5', '#E52C3C'
             elif any(k in g_low for k in ['sci-fi', 'scifi', 'cyber', 'future', 'tech', 'ai', 'space']):
                 title_bgr, title_hex = '&H00F8D238', '#38D2F8'
-            elif any(k in g_low for k in ['drama', 'family', 'emotional', 'romance']):
+            elif any(k in g_low for k in ['drama', 'family', 'emotional', 'romance', 'friendship', 'feel-good', 'musical', 'biopic']):
                 title_bgr, title_hex = '&H00F8FAFC', '#F8FAFC'
             else:
                 title_bgr, title_hex = '&H0024BFFB', '#FBBF24'
