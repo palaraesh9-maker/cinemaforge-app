@@ -1082,7 +1082,95 @@
       showToast(state.lang === 'ml' ? 'പ്രൊഡക്ഷൻ സ്ക്രിപ്റ്റ് ഡൗൺലോഡ് ചെയ്തു!' : 'Production Script Exported!');
     });
 
-    renderAll();
+
+    const GENRE_SUB_MAP = {
+      'Emotional Family Drama': ['Social Realism & Satire', 'Romantic Drama', 'Biopic & True-Story Survival', 'Feel-Good Slice of Life & Friendship', 'Investigative Crime Mystery', 'Musical & Artistic Passion'],
+      'Courtroom & Legal Thriller': ['Investigative Crime Mystery', 'Social Realism & Satire', 'Emotional Family Drama', 'Psychological Thriller', 'Cybercrime & Digital Scam Thriller', 'Action & Revenge Thriller'],
+      'Investigative Crime Mystery': ['Psychological Thriller', 'Courtroom & Legal Thriller', 'Unsolved Mysteries & Secret History', 'Cybercrime & Digital Scam Thriller', 'Action & Revenge Thriller', 'Emotional Family Drama'],
+      'Psychological Thriller': ['Investigative Crime Mystery', 'Horror & Paranormal Haunting', 'Sci-Fi & AI Dystopia', 'Emotional Family Drama', 'Unsolved Mysteries & Secret History', 'Dark Comedy & Heist'],
+      'Adventure & Expedition': ['Hidden Places & Unseen World', 'Unsolved Mysteries & Secret History', 'Survival & Disaster Thriller', 'Fantasy & Mythological Epic', 'Action & Revenge Thriller', 'Feel-Good Slice of Life & Friendship'],
+      'Hidden Places & Unseen World': ['Adventure & Expedition', 'Unsolved Mysteries & Secret History', 'Survival & Disaster Thriller', 'Folk & Supernatural Mystery', 'Historical & Period Epic', 'Emotional Family Drama'],
+      'Unsolved Mysteries & Secret History': ['Hidden Places & Unseen World', 'Investigative Crime Mystery', 'Historical & Period Epic', 'Folk & Supernatural Mystery', 'Adventure & Expedition', 'Spy & Geo-Political Thriller'],
+      'Horror & Paranormal Haunting': ['Folk & Supernatural Mystery', 'Psychological Thriller', 'Unsolved Mysteries & Secret History', 'Hidden Places & Unseen World', 'Survival & Disaster Thriller', 'Emotional Family Drama'],
+      'Action & Revenge Thriller': ['Investigative Crime Mystery', 'Spy & Geo-Political Thriller', 'Emotional Family Drama', 'Survival & Disaster Thriller', 'Dark Comedy & Heist', 'Courtroom & Legal Thriller'],
+      'Spy & Geo-Political Thriller': ['Action & Revenge Thriller', 'Cybercrime & Digital Scam Thriller', 'Unsolved Mysteries & Secret History', 'Investigative Crime Mystery', 'Historical & Period Epic', 'Psychological Thriller'],
+      'Cybercrime & Digital Scam Thriller': ['Investigative Crime Mystery', 'Sci-Fi & AI Dystopia', 'Psychological Thriller', 'Courtroom & Legal Thriller', 'Spy & Geo-Political Thriller', 'Social Realism & Satire'],
+      'Sci-Fi & AI Dystopia': ['Cybercrime & Digital Scam Thriller', 'Psychological Thriller', 'Survival & Disaster Thriller', 'Adventure & Expedition', 'Emotional Family Drama', 'Spy & Geo-Political Thriller'],
+      'Survival & Disaster Thriller': ['Adventure & Expedition', 'Biopic & True-Story Survival', 'Emotional Family Drama', 'Hidden Places & Unseen World', 'Action & Revenge Thriller', 'Horror & Paranormal Haunting'],
+      'Romantic Drama': ['Musical & Artistic Passion', 'Emotional Family Drama', 'Feel-Good Slice of Life & Friendship', 'Social Realism & Satire', 'Historical & Period Epic', 'Action & Revenge Thriller'],
+      'Feel-Good Slice of Life & Friendship': ['Romantic Drama', 'Emotional Family Drama', 'Adventure & Expedition', 'Musical & Artistic Passion', 'Inspirational Underdog & Sports', 'Dark Comedy & Heist'],
+      'Social Realism & Satire': ['Emotional Family Drama', 'Courtroom & Legal Thriller', 'Dark Comedy & Heist', 'Biopic & True-Story Survival', 'Investigative Crime Mystery', 'Inspirational Underdog & Sports'],
+      'Fantasy & Mythological Epic': ['Adventure & Expedition', 'Historical & Period Epic', 'Folk & Supernatural Mystery', 'Action & Revenge Thriller', 'Romantic Drama', 'Hidden Places & Unseen World'],
+      'Historical & Period Epic': ['Unsolved Mysteries & Secret History', 'Biopic & True-Story Survival', 'Action & Revenge Thriller', 'Romantic Drama', 'Hidden Places & Unseen World', 'Fantasy & Mythological Epic'],
+      'Biopic & True-Story Survival': ['Inspirational Underdog & Sports', 'Emotional Family Drama', 'Survival & Disaster Thriller', 'Social Realism & Satire', 'Courtroom & Legal Thriller', 'Historical & Period Epic'],
+      'Inspirational Underdog & Sports': ['Biopic & True-Story Survival', 'Emotional Family Drama', 'Feel-Good Slice of Life & Friendship', 'Social Realism & Satire', 'Action & Revenge Thriller', 'Musical & Artistic Passion'],
+      'Folk & Supernatural Mystery': ['Horror & Paranormal Haunting', 'Hidden Places & Unseen World', 'Unsolved Mysteries & Secret History', 'Psychological Thriller', 'Fantasy & Mythological Epic', 'Emotional Family Drama'],
+      'Musical & Artistic Passion': ['Romantic Drama', 'Feel-Good Slice of Life & Friendship', 'Inspirational Underdog & Sports', 'Emotional Family Drama', 'Biopic & True-Story Survival', 'Historical & Period Epic'],
+      'Dark Comedy & Heist': ['Action & Revenge Thriller', 'Social Realism & Satire', 'Investigative Crime Mystery', 'Feel-Good Slice of Life & Friendship', 'Spy & Geo-Political Thriller', 'Cybercrime & Digital Scam Thriller']
+    };
+
+    function updateSubGenreDropdowns(autoSelectBest = false) {
+      const pEl = document.getElementById('primary-genre-select');
+      const b1El = document.getElementById('blend-genre-1');
+      const b2El = document.getElementById('blend-genre-2');
+      if (!pEl || !b1El || !b2El) return;
+
+      if (!window._allGenreOptions) {
+        window._allGenreOptions = Array.from(b1El.querySelectorAll('option'))
+          .filter((o) => o.value)
+          .map((o) => ({ value: o.value, label: o.textContent }));
+      }
+      const primary = pEl.value;
+      const recs = GENRE_SUB_MAP[primary] || [];
+      const prev1 = b1El.value;
+      const prev2 = b2El.value;
+
+      [b1El, b2El].forEach((sel) => {
+        const noneLabel = state.lang === 'ml' ? 'None (ഒന്നുമില്ല)' : 'None';
+        sel.innerHTML = `<option value="">${noneLabel}</option>`;
+        if (recs.length > 0) {
+          const ogBest = document.createElement('optgroup');
+          ogBest.label = state.lang === 'ml' ? '⭐ മികച്ച സബ്-കാറ്റഗറികൾ (Recommended)' : '⭐ Best Matching Sub-Genres';
+          recs.forEach((val) => {
+            const found = window._allGenreOptions.find((x) => x.value === val);
+            if (found) {
+              const opt = document.createElement('option');
+              opt.value = found.value;
+              opt.textContent = `⭐ ${found.label}`;
+              ogBest.appendChild(opt);
+            }
+          });
+          sel.appendChild(ogBest);
+        }
+        const ogRest = document.createElement('optgroup');
+        ogRest.label = recs.length > 0
+          ? (state.lang === 'ml' ? '🎬 മറ്റ് പ്രമേയങ്ങൾ (Other Themes)' : '🎬 Other Themes')
+          : (state.lang === 'ml' ? '🎬 പ്രമേയങ്ങൾ (Themes)' : '🎬 Themes');
+        window._allGenreOptions.forEach((item) => {
+          if (item.value === primary || recs.includes(item.value)) return;
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.textContent = item.label;
+          ogRest.appendChild(opt);
+        });
+        sel.appendChild(ogRest);
+      });
+
+      if (autoSelectBest && primary && recs.length >= 2) {
+        b1El.value = recs[0];
+        b2El.value = recs[1];
+      } else {
+        b1El.value = prev1 && prev1 !== primary ? prev1 : '';
+        b2El.value = prev2 && prev2 !== primary ? prev2 : '';
+      }
+    }
+
+    document.getElementById('primary-genre-select')?.addEventListener('change', () => {
+      updateSubGenreDropdowns(true);
+    });
+    updateSubGenreDropdowns(false);
+
+        renderAll();
           showToast(state.lang === 'ml' ? '6 മിനിറ്റ് സിനിമാ പ്ലാൻ ലോഡ് ചെയ്തു!' : '6-Minute Blueprint Loaded!');
         });
         card.appendChild(btn);
