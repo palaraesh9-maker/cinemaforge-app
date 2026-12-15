@@ -252,7 +252,7 @@ app.get('/api/trends/today', async (req, res) => {
 // Generate 40-Scene (8s each = 5m 20s) Google Flow Pro Production Package
 app.post('/api/generate-movie', async (req, res) => {
   try {
-    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '' } = req.body || {};
+    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '' } = req.body || {};
     let pickedTrend = topic;
     let liveTrendsList = [];
 
@@ -282,6 +282,7 @@ app.post('/api/generate-movie', async (req, res) => {
 ${trendContext}
 ${genreDirective}
 ${perspDirective}
+${storyFormat === 'series' ? `WEB SERIES MODE (Episode ${episodeNumber}${seriesName ? ` of "${seriesName}"` : ''}): Design recurring lead characters and an overarching multi-episode mystery/conflict so Episode ${episodeNumber} can end on a thrilling cliffhanger without resolving the whole series.` : 'STANDALONE MOVIE MODE: Design a complete self-contained story.'}
 FULL REAL-CINEMA EMOTIONAL & COMMERCIAL TEXTURE (TAILORED TO GENRE): Just like a real theatrical feature film, design the characters, relationships, and plot so the movie naturally weaves together genuine Romance / heartfelt human bonding, Action / physical confrontation & stakes, Humor / warmth, and Deep Emotions (love, betrayal, heartbreak, sacrifice, triumph) scaled realistically to the chosen genre(s). Never make the story flat or one-note.
 Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyrics, and YouTube SEO for a 40-52 scene (5-7 min) theater-style short movie (NO scenes array needed yet).
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
@@ -335,7 +336,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -345,9 +346,12 @@ app.post('/api/generate-movie-part2', async (req, res) => {
     const startNote = startNum === 1
       ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen."). OPENING 10-SECOND YOUTUBE HOOK: Scenes 2 and 3 MUST immediately grip the viewer with a compelling hook (shocking mystery question, tense confrontation, emotional stakes, or breathtaking unseen location reveal) right after the Title Card before settling into Act 1 warmth.'
       : '';
+    const seriesCtx = storyFormat === 'series'
+      ? `WEB SERIES EPISODE ${episodeNumber}${seriesName ? ` ("${seriesName}")` : ''}${previousCliffhanger ? ` — Continuing directly from previous episode cliffhanger: ${previousCliffhanger}` : ''}. DO NOT resolve the overarching series mystery! End the final scene of this episode with a shocking, gripping CLIFFHANGER + End Credits ("തുടരും... / To Be Continued in Episode ${Number(episodeNumber) + 1}").`
+      : '';
     const endingNote = startNum <= 20
-      ? `Develop Act 1 naturally from Scene ${startNum} (including Song Montage visuals around Scenes 14-18 with soft ambient audio). Set "storyComplete": false.`
-      : `Let the story breathe naturally at theatrical pacing (there is NO rigid 52-scene limit — a story can conclude naturally at 35, 48, 60, or 70+ scenes depending on what the plot genuinely needs). If the climax, emotional resolution, and 16:9 End Credits card naturally conclude within this batch, end with End Credits and set "storyComplete": true. Otherwise, end on a strong turning point WITHOUT End Credits and set "storyComplete": false.`;
+      ? `Develop Act 1 naturally from Scene ${startNum} (including Song Montage visuals around Scenes 14-18 with soft ambient audio). ${seriesCtx} Set "storyComplete": false.`
+      : `Let the story breathe naturally at theatrical pacing (there is NO rigid 52-scene limit — a story can conclude naturally at 35, 48, 60, or 70+ scenes depending on what the plot genuinely needs). ${seriesCtx} If this ${storyFormat === 'series' ? 'episode climax & cliffhanger' : 'story climax & resolution'} + 16:9 End Credits card naturally conclude within this batch, end with End Credits and set "storyComplete": true. Otherwise, end on a strong turning point WITHOUT End Credits and set "storyComplete": false.`;
 
     const promptPart2 = `Continue the Google Flow theatrical feature movie "${projectTitle}".
 Genre Blend: ${projectGenre || 'World Cinema Blend'}
