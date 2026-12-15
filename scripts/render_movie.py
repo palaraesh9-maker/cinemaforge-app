@@ -496,7 +496,8 @@ if images_only:
                 frame_path = f"output/reference_images/{num}_ref.png"
                 is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
                 if is_bookend:
-                    sub = job.get('projectGenre', '') if idx == 0 else 'CinemaForge Studio'
+                    ep_tag = f"EPISODE {job.get('episodeNumber', 1)}  •  " if job.get('storyFormat') == 'series' else ''
+                    sub = f"{ep_tag}{job.get('projectGenre', '')}" if idx == 0 else 'CinemaForge Studio'
                     heading = project_title if idx == 0 else title
                     make_title_card(frame_path, heading, sub, str(job.get('projectGenre', '')))
                 else:
