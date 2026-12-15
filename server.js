@@ -287,7 +287,8 @@ Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyr
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
 2. Locations & Props: 2-3 key locations & props with refPrompt.
-3. Songs: 1 fitting song with full original lyrics (structured with [Verse 1], [Chorus] tags) AND an English musicStylePrompt (Genre, Mood, exact Tempo BPM, Instruments, Vocal Style, no mismatched beats) tailored to the film.
+3. YouTube High-CTR Thumbnail Concept: Describe an intense, curiosity-sparking visual composition (dramatic character close-up expression + atmospheric tension, NO text in image).
+4. Songs: 1 fitting song with full original lyrics (structured with [Verse 1], [Chorus] tags) AND an English musicStylePrompt (Genre, Mood, exact Tempo BPM, Instruments, Vocal Style, no mismatched beats) tailored to the film.
 
 Return ONLY valid JSON:
 {
@@ -342,7 +343,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
     const startNote = startNum === 1
-      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen.").'
+      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen."). OPENING 10-SECOND YOUTUBE HOOK: Scenes 2 and 3 MUST immediately grip the viewer with a compelling hook (shocking mystery question, tense confrontation, emotional stakes, or breathtaking unseen location reveal) right after the Title Card before settling into Act 1 warmth.'
       : '';
     const endingNote = startNum <= 20
       ? `Develop Act 1 naturally from Scene ${startNum} (including Song Montage visuals around Scenes 14-18 with soft ambient audio). Set "storyComplete": false.`
