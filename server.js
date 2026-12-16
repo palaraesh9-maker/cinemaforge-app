@@ -750,7 +750,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
   if (!accessToken) {
     return res.status(401).json({ error: 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' });
   }
-  const { title, description, tags, publishAt, videoUrl, thumbUrl, playlistName } = req.body || {};
+  const { title, description, tags, publishAt, videoUrl, thumbUrl, playlistName, isShort } = req.body || {};
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
   try {
     const vidRes = await fetch(videoUrl);
@@ -759,7 +759,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
 
     const metadata = {
       snippet: {
-        title: (title || 'CinemaForge 4K Short Film').slice(0, 100),
+        title: (isShort ? `${(title || 'CinemaForge Movie Teaser').replace(/#shorts/gi, '').trim().slice(0, 90)} #Shorts` : (title || 'CinemaForge 4K Short Film')).slice(0, 100),
         description: description || 'Created with CinemaForge Studio',
         tags: String(tags || '').split(',').map((t) => t.trim()).filter(Boolean),
         categoryId: '1'
@@ -795,7 +795,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
     const upData = await upRes.json();
     if (!upRes.ok) return res.status(502).json({ error: upData.error?.message || 'YouTube upload failed' });
     let thumbUploaded = false;
-    if (thumbUrl) {
+    if (thumbUrl && !isShort) {
       try {
         const thRes = await fetch(thumbUrl);
         if (thRes.ok) {
@@ -842,7 +842,8 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
         }
       } catch (plErr) { console.error('Playlist note:', plErr.message); }
     }
-    // Auto-cleanup temporary ref_images & uploaded_clips on GitHub after YouTube upload
+    // Auto-cleanup temporary ref_images & uploaded_clips on GitHub after Full Movie YouTube upload
+    if (!isShort) {
     try {
       const ghToken = process.env.GITHUB_TOKEN;
       const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
@@ -865,6 +866,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
         }
       }
     } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
+    }
     res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
   } catch (err) {
     res.status(500).json({ error: err.message });
