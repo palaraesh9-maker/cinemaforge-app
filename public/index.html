@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CinemaForge Studio v12.5 — 5–7 Min YouTube Film Production</title>
+  <title>CinemaForge Studio v12.6 — 5–7 Min YouTube Film Production</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -582,6 +582,10 @@
             <label class="inline-flex items-center gap-2 cursor-pointer">
               <input id="opt-film-grade" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
               <span>🎨 Theater Color Grade (Contrast & Warmth)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="opt-smooth-flow" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
+              <span>🎞️ Cinema Smooth Flow (Dissolve, Audio Crossfade & Film Grain)</span>
             </label>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -2028,6 +2032,7 @@
             trimFlash: Boolean(document.getElementById('opt-trim-flash')?.checked),
             burnCaptions: Boolean(document.getElementById('opt-burn-captions')?.checked),
             filmGrade: Boolean(document.getElementById('opt-film-grade')?.checked),
+            smoothFlow: Boolean(document.getElementById('opt-smooth-flow')?.checked ?? true),
             scenes: state.scenes,
             songs: state.songs,
             youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
