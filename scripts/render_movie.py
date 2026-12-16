@@ -28,6 +28,7 @@ bible = job.get('continuityBible', {})
 trim_flash = bool(job.get('trimFlash', False))
 burn_captions = bool(job.get('burnCaptions', False))
 film_grade = bool(job.get('filmGrade', True))
+smooth_flow = bool(job.get('smoothFlow', True))
 images_only = bool(job.get('imagesOnly', False))
 sheets_only = bool(job.get('sheetsOnly', False))
 batch_start = max(1, int(job.get('batchStart', 1)))
@@ -599,7 +600,10 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
                     af.write(ass_content)
                 vf_clip += f",ass={ass_title_path}"
 
-        af_clip = 'asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08,areverse,afade=t=in:ss=0:d=0.12,areverse,loudnorm=I=-16:TP=-1.5:LRA=11'
+        if smooth_flow:
+            af_clip = 'asetpts=PTS-STARTPTS,highpass=f=65,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=180,apad'
+        else:
+            af_clip = 'asetpts=PTS-STARTPTS,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_duration=0.15:start_threshold=-42dB,areverse,afade=t=in:ss=0:d=0.08,areverse,afade=t=in:ss=0:d=0.12,areverse,loudnorm=I=-16:TP=-1.5:LRA=11'
         if use_pango_title:
             cmd += [
                 '-i', src_clip, '-loop', '1', '-t', '7.5', '-i', title_png_path,
@@ -607,7 +611,7 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
                 '-map', '[vout]', '-map', '0:a',
                 '-af', af_clip,
                 '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24', '-keyint_min', '24', '-sc_threshold', '0', '-video_track_timescale', '24000',
-                '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
+                '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-shortest', clip_path
             ]
         else:
             cmd += [
@@ -615,7 +619,7 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
                 '-vf', vf_clip,
                 '-af', af_clip,
                 '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24', '-keyint_min', '24', '-sc_threshold', '0', '-video_track_timescale', '24000',
-                '-c:a', 'aac', '-ar', '44100', '-ac', '2', clip_path
+                '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-shortest', clip_path
             ]
         subprocess.run(cmd, check=True)
         subprocess.run(['ffmpeg', '-y', '-i', clip_path, '-vframes', '1', frame_path], check=False)
@@ -662,20 +666,9 @@ Dialogue: 0,0:00:00.80,0:00:07.50,TitleMain,,0,0,0,,{{\fad(700,500)}}{safe_title
                     '-c:a', 'aac', '-shortest', clip_path
                 ], check=True)
 
-    spoken = clean_spoken_text(dialogue)
-    if spoken and idx > 0 and idx < len(scenes) - 1:
-        srt_entries.append((len(srt_entries) + 1, timeline_sec + 0.3, timeline_sec + max(1.5, clip_dur - 0.3), spoken))
-    timeline_sec += clip_dur
-
     ref_files.append(frame_path)
     clip_files.append(clip_path)
     clip_by_idx[idx] = clip_path
-
-# Generate SRT subtitle file
-srt_path = 'output/Full_Movie_Subtitles.srt'
-with open(srt_path, 'w', encoding='utf-8') as sf:
-    for idx_s, start_s, end_s, txt in srt_entries:
-        sf.write(f"{idx_s}\n{fmt_srt_time(start_s)} --> {fmt_srt_time(end_s)}\n{txt}\n\n")
 
 # If song.mp3 is provided in repository root, master it (trim silence, warm EQ, -16 LUFS) and sync across Song Montage clips with smooth fade-in/out
 if os.path.exists('song.mp3'):
@@ -715,22 +708,157 @@ if os.path.exists('song.mp3'):
         os.replace(synced_path, c_path)
         song_offset += clip_dur
 
-with open('output/concat.txt', 'w') as f:
-    for c in clip_files:
-        f.write(f"file '{os.path.abspath(c)}'\n")
+def is_song_scene_item(sc, idx):
+    t_low = (sc.get('title', '') + ' ' + sc.get('dialogue', '') + ' ' + sc.get('bgmCue', '')).lower()
+    return ('song' in t_low or 'montage' in t_low or 'none (silent' in t_low or 'silent audio' in t_low or 'no bgm' in t_low or (13 <= idx <= 17 and not clean_spoken_text(sc.get('dialogue', ''))))
 
-vf_master = 'scale=3840:2160:flags=lanczos' + (',eq=contrast=1.05:saturation=1.08' if film_grade else '')
+def pick_cinema_transition(item_a, item_b, is_first_boundary=False, is_last_boundary=False):
+    if is_first_boundary:
+        return ('fade', 0.65)
+    if is_last_boundary:
+        return ('fadeblack', 0.85)
+    if item_a['is_song'] != item_b['is_song']:
+        return ('fade', 0.55)
+    loc_a = str(item_a['sc'].get('location', '') or '').strip().lower()
+    loc_b = str(item_b['sc'].get('location', '') or '').strip().lower()
+    title_b = str(item_b['sc'].get('title', '') or '').lower()
+    jump_kw = ('new day', 'next day', 'later', 'night', 'morning', 'evening', 'court', 'act ', 'flashback', 'meanwhile', 'hours', 'days', 'years')
+    if (loc_a and loc_b and loc_a != loc_b) or any(k in title_b for k in jump_kw):
+        return ('fade', 0.42)
+    return ('fade', 0.16)
+
+active_items = []
+for idx, sc in enumerate(scenes):
+    if sc.get('excluded') or idx not in clip_by_idx:
+        continue
+    cp = clip_by_idx[idx]
+    title_l = str(sc.get('title', '') or '').lower()
+    is_bookend = (idx == len(scenes) - 1) or ('end credit' in title_l)
+    active_items.append({
+        'idx': idx,
+        'sc': sc,
+        'path': cp,
+        'dur': get_audio_duration(cp),
+        'is_bookend': is_bookend,
+        'is_song': is_song_scene_item(sc, idx),
+    })
+
+# Build frame-accurate SRT subtitle file accounting for xfade overlaps
+srt_entries = []
+timeline_sec = 0.0
+for k, item in enumerate(active_items):
+    sc = item['sc']
+    idx = item['idx']
+    cdur = item['dur']
+    spoken = clean_spoken_text(sc.get('dialogue', ''))
+    if spoken and idx > 0 and not item['is_bookend']:
+        srt_entries.append((len(srt_entries) + 1, timeline_sec + 0.3, timeline_sec + max(1.5, cdur - 0.3), spoken))
+    timeline_sec += cdur
+    if smooth_flow and k < len(active_items) - 1:
+        _, tdur = pick_cinema_transition(item, active_items[k + 1], k == 0, active_items[k + 1]['is_bookend'])
+        tdur = min(tdur, max(0.08, min(cdur, active_items[k + 1]['dur']) * 0.25))
+        timeline_sec -= tdur
+
+srt_path = 'output/Full_Movie_Subtitles.srt'
+with open(srt_path, 'w', encoding='utf-8') as sf:
+    for idx_s, start_s, end_s, txt in srt_entries:
+        sf.write(f"{idx_s}\n{fmt_srt_time(start_s)} --> {fmt_srt_time(end_s)}\n{txt}\n\n")
+
+def xfade_merge_batch(batch_items, out_path):
+    if len(batch_items) == 1:
+        shutil.copy2(batch_items[0]['path'], out_path)
+        return out_path
+    cmd = ['ffmpeg', '-y']
+    for it in batch_items:
+        cmd += ['-i', it['path']]
+    fc = []
+    for i in range(len(batch_items)):
+        fc.append(f"[{i}:v]setpts=PTS-STARTPTS,fps=24,format=yuv420p[v{i}];[{i}:a]asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}]")
+    cur_v = 'v0'
+    cur_a = 'a0'
+    cur_dur = batch_items[0]['dur']
+    for i in range(1, len(batch_items)):
+        ttype, tdur = batch_items[i]['_trans']
+        tdur = round(min(tdur, max(0.08, min(cur_dur, batch_items[i]['dur']) * 0.25)), 3)
+        offset = round(max(0.05, cur_dur - tdur), 3)
+        nxt_v = f"vx{i}"
+        nxt_a = f"ax{i}"
+        fc.append(f"[{cur_v}][v{i}]xfade=transition={ttype}:duration={tdur}:offset={offset}[{nxt_v}]")
+        fc.append(f"[{cur_a}][a{i}]acrossfade=d={tdur}:c1=tri:c2=tri[{nxt_a}]")
+        cur_v = nxt_v
+        cur_a = nxt_a
+        cur_dur = cur_dur + batch_items[i]['dur'] - tdur
+    cmd += [
+        '-filter_complex', ';'.join(fc),
+        '-map', f'[{cur_v}]', '-map', f'[{cur_a}]',
+        '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
+        '-c:a', 'aac', '-b:a', '256k', out_path
+    ]
+    subprocess.run(cmd, check=True)
+    return out_path
+
+assembled_1080p = None
+if smooth_flow and len(active_items) >= 2:
+    try:
+        for k in range(1, len(active_items)):
+            active_items[k]['_trans'] = pick_cinema_transition(
+                active_items[k - 1], active_items[k],
+                is_first_boundary=(k - 1 == 0),
+                is_last_boundary=active_items[k]['is_bookend']
+            )
+        stage_items = active_items
+        pass_num = 0
+        while len(stage_items) > 1:
+            next_stage = []
+            chunk_size = 8
+            for c_idx in range(0, len(stage_items), chunk_size):
+                chunk = stage_items[c_idx:c_idx + chunk_size]
+                seg_out = f"output/flow_p{pass_num}_seg{c_idx // chunk_size:02d}.mp4"
+                xfade_merge_batch(chunk, seg_out)
+                seg_entry = {
+                    'path': seg_out,
+                    'dur': get_audio_duration(seg_out),
+                    '_trans': chunk[0].get('_trans', ('fade', 0.2)),
+                }
+                next_stage.append(seg_entry)
+            stage_items = next_stage
+            pass_num += 1
+        assembled_1080p = stage_items[0]['path']
+        print(f"Cinema Smooth Flow assembled seamlessly: {assembled_1080p}")
+    except Exception as fe:
+        print("Smooth flow fallback to concat:", fe)
+        assembled_1080p = None
+
+vf_master = 'scale=3840:2160:flags=lanczos'
+if film_grade:
+    vf_master += ',eq=contrast=1.05:saturation=1.08,noise=alls=3:allf=t+u'
 if burn_captions and os.path.exists(srt_path) and len(srt_entries) > 0:
     vf_master += f",subtitles={srt_path}:force_style='FontName=Noto Sans Malayalam,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,MarginV=45'"
 
 master_raw = 'output/Full_Movie_4K_raw.mp4' if os.path.exists('bgm.mp3') else 'output/Full_Movie_4K.mp4'
-subprocess.run([
-    'ffmpeg', '-y', '-fflags', '+genpts', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
-    '-vf', f'setpts=PTS-STARTPTS,{vf_master}',
-    '-af', 'aresample=async=1:first_pts=0',
-    '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
-    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
-], check=True)
+if assembled_1080p and os.path.exists(assembled_1080p):
+    total_assembled_dur = get_audio_duration(assembled_1080p)
+    fade_out_st = round(max(1.0, total_assembled_dur - 1.1), 2)
+    vf_master_flow = f"setpts=PTS-STARTPTS,{vf_master},fade=t=in:st=0:d=0.6,fade=t=out:st={fade_out_st}:d=1.0"
+    af_master_flow = f"aresample=async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:ss=0:d=0.4,afade=t=out:st={fade_out_st}:d=1.0"
+    subprocess.run([
+        'ffmpeg', '-y', '-i', assembled_1080p,
+        '-vf', vf_master_flow,
+        '-af', af_master_flow,
+        '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
+        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
+    ], check=True)
+else:
+    with open('output/concat.txt', 'w') as f:
+        for c in clip_files:
+            f.write(f"file '{os.path.abspath(c)}'\n")
+    subprocess.run([
+        'ffmpeg', '-y', '-fflags', '+genpts', '-f', 'concat', '-safe', '0', '-i', 'output/concat.txt',
+        '-vf', f'setpts=PTS-STARTPTS,{vf_master}',
+        '-af', 'aresample=async=1:first_pts=0',
+        '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
+        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
+    ], check=True)
 
 if os.path.exists('bgm.mp3'):
     subprocess.run([
@@ -788,8 +916,9 @@ try:
     if project_title:
         ttl_png = 'output/thumb_title.png'
         sub_txt = f"{job.get('projectGenre', '4K AI Cinema')}  •  4K"
-        if build_cinematic_title_png(project_title, sub_txt, str(job.get('projectGenre', '')), ttl_png, width=1280, height=720):
-            ov = Image.open(ttl_png).convert('RGBA')
+        build_cinematic_title_png(ttl_png, project_title, sub_txt, str(job.get('projectGenre', '')))
+        if os.path.exists(ttl_png):
+            ov = Image.open(ttl_png).convert('RGBA').resize((1280, 720), Image.Resampling.LANCZOS)
             # Shift title overlay slightly down into the lower third for YouTube Thumbnail composition
             shifted = Image.new('RGBA', (1280, 720), (0, 0, 0, 0))
             shifted.paste(ov, (0, 145), ov)
