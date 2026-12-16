@@ -11,7 +11,7 @@ import urllib.parse
 import zipfile
 import requests
 import edge_tts
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 os.makedirs('output/clips', exist_ok=True)
 os.makedirs('output/reference_images', exist_ok=True)
@@ -252,7 +252,9 @@ def generate_cloudflare_image(prompt, filename):
         'Content-Type': 'application/json'
     }
     try:
-        r = requests.post(cf_url, headers=headers, json={'prompt': prompt[:900], 'steps': 8}, timeout=75)
+        r = requests.post(cf_url, headers=headers, json={'prompt': prompt[:900], 'steps': 8, 'width': 1280, 'height': 720}, timeout=75)
+        if r.status_code == 400:
+            r = requests.post(cf_url, headers=headers, json={'prompt': prompt[:900], 'steps': 8}, timeout=75)
         ctype = r.headers.get('content-type', '').lower()
         img_bytes = None
         if r.status_code == 200 and 'image' in ctype and len(r.content) > 8000:
@@ -264,7 +266,7 @@ def generate_cloudflare_image(prompt, filename):
                 img_bytes = base64.b64decode(b64)
         if img_bytes:
             im = Image.open(io.BytesIO(img_bytes)).convert('RGB')
-            im = im.resize((1280, 720), Image.Resampling.LANCZOS)
+            im = ImageOps.fit(im, (1280, 720), method=Image.Resampling.LANCZOS)
             im.save(filename, format='PNG')
             print(f"Cloudflare flux-1-schnell success: {filename}")
             time.sleep(1.0)
@@ -443,7 +445,7 @@ def split_2x2_grid(grid_path, out_paths):
             (w // 2 + mx, h // 2 + my, w - mx, h - my),
         ]
         for idx_b, out_p in enumerate(out_paths[:4]):
-            crop = im.crop(boxes[idx_b]).resize((1280, 720), Image.Resampling.LANCZOS)
+            crop = ImageOps.fit(im.crop(boxes[idx_b]), (1280, 720), method=Image.Resampling.LANCZOS)
             crop.save(out_p, format='PNG')
         return True
     except Exception as e:
@@ -556,7 +558,7 @@ for idx, sc in enumerate(scenes):
         cmd = ['ffmpeg', '-y']
         if trim_flash:
             cmd += ['-ss', '1.2']
-        vf_clip = 'setpts=PTS-STARTPTS,fps=24,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
+        vf_clip = 'setpts=PTS-STARTPTS,fps=24,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
         use_pango_title = False
         title_png_path = 'output/title_overlay.png'
         if idx == 0 and project_title:
@@ -905,7 +907,7 @@ thumb_clean_prompt = f"16:9 ultra-dramatic high-CTR YouTube movie thumbnail back
 thumb_refs = [c['raw_url'] for c in char_entries[:1] if c.get('raw_url') and os.path.exists(c['file']) and os.path.getsize(c['file']) > 10000]
 fetch_scene_image(thumb_clean_prompt, 'output/Thumbnail_bg.png', 9999, project_title, ref_urls=thumb_refs)
 try:
-    bg_im = Image.open('output/Thumbnail_bg.png').convert('RGBA').resize((1280, 720), Image.Resampling.LANCZOS)
+    bg_im = ImageOps.fit(Image.open('output/Thumbnail_bg.png').convert('RGBA'), (1280, 720), method=Image.Resampling.LANCZOS)
     # Dark bottom vignette for crisp title readability on mobile YouTube feeds
     grad = Image.new('RGBA', (1280, 720), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(grad)
