@@ -2090,13 +2090,27 @@
       }
     });
 
+    (async () => {
+      try {
+        const sr = await fetch('/api/youtube/status');
+        const sd = await sr.json();
+        const cb = document.getElementById('yt-connect-btn');
+        if (sd.connected && cb) {
+          cb.textContent = '✅ YouTube Connected';
+          cb.classList.remove('text-amber-300');
+          cb.classList.add('text-emerald-400', 'border', 'border-emerald-500/40');
+        }
+      } catch (_) {}
+    })();
+
     document.getElementById('yt-connect-btn').addEventListener('click', async () => {
       const st = document.getElementById('yt-upload-status');
       try {
         const res = await fetch('/api/youtube/auth-url');
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
-        window.open(data.url, '_blank');
+        const pop = window.open(data.url, '_blank');
+        if (!pop) window.location.href = data.url;
       } catch (err) {
         st.innerHTML = `<span class="text-amber-300">${err.message}</span>`;
       }
