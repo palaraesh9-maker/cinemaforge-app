@@ -771,6 +771,12 @@ app.get('/api/youtube/status', (req, res) => {
   res.json({ connected });
 });
 
+let ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+
+app.get('/api/youtube/upload-status', (req, res) => {
+  res.json(ytUploadState);
+});
+
 app.post('/api/youtube/schedule-upload', async (req, res) => {
   const db = readDB();
   const authRes = await getYouTubeAccessToken(db);
@@ -782,8 +788,9 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
   try {
     const vidRes = await fetch(videoUrl);
-    if (!vidRes.ok) throw new Error('Could not download rendered 4K video from GitHub Release.');
-    const videoBuffer = Buffer.from(await vidRes.arrayBuffer());
+    if (!vidRes.ok || !vidRes.body) throw new Error('Could not download rendered 4K video from GitHub Release.');
+    const totalSize = Number(vidRes.headers.get('content-length') || 0);
+    if (!totalSize) throw new Error('Could not determine video file size from GitHub Release.');
 
     const metadata = {
       snippet: {
@@ -805,97 +812,153 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
-        'X-Upload-Content-Length': String(videoBuffer.length),
+        'X-Upload-Content-Length': String(totalSize),
         'X-Upload-Content-Type': 'video/mp4'
       },
       body: JSON.stringify(metadata)
     });
     if (!initRes.ok) {
-      const errJson = await initRes.json();
-      return res.status(502).json({ error: errJson.error?.message || 'YouTube upload init failed' });
+      const errText = await initRes.text();
+      let errMsg = 'YouTube upload init failed';
+      try { errMsg = JSON.parse(errText).error?.message || errMsg; } catch {}
+      return res.status(502).json({ error: errMsg });
     }
     const uploadLocation = initRes.headers.get('location');
-    const upRes = await fetch(uploadLocation, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'video/mp4' },
-      body: videoBuffer
-    });
-    const upData = await upRes.json();
-    if (!upRes.ok) return res.status(502).json({ error: upData.error?.message || 'YouTube upload failed' });
-    let thumbUploaded = false;
-    if (thumbUrl && !isShort) {
+    if (!uploadLocation) return res.status(502).json({ error: 'YouTube did not return an upload session URL.' });
+
+    ytUploadState = { status: 'uploading', progress: 0, uploadedMB: 0, totalMB: Math.round(totalSize / 1048576), error: null, result: null };
+    res.json({ status: 'started', totalMB: ytUploadState.totalMB });
+
+    (async () => {
       try {
-        const thRes = await fetch(thumbUrl);
-        if (thRes.ok) {
-          const thBuf = Buffer.from(await thRes.arrayBuffer());
-          const thUp = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${upData.id}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'image/png' },
-            body: thBuf
+        const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB (multiple of 256 KB)
+        let pending = Buffer.alloc(0);
+        let offset = 0;
+        let upData = null;
+
+        async function sendChunk(buf, isFinal) {
+          const end = offset + buf.length - 1;
+          const upRes = await fetch(uploadLocation, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'video/mp4',
+              'Content-Length': String(buf.length),
+              'Content-Range': `bytes ${offset}-${end}/${totalSize}`
+            },
+            body: buf
           });
-          thumbUploaded = thUp.ok;
+          offset += buf.length;
+          ytUploadState.uploadedMB = Math.round(offset / 1048576);
+          ytUploadState.progress = Math.min(99, Math.round((offset / totalSize) * 100));
+          if (upRes.status === 200 || upRes.status === 201) {
+            upData = await upRes.json();
+          } else if (upRes.status !== 308) {
+            const et = await upRes.text();
+            let em = `YouTube chunk error (${upRes.status})`;
+            try { em = JSON.parse(et).error?.message || em; } catch {}
+            throw new Error(em);
+          } else if (isFinal && !upData) {
+            throw new Error('YouTube upload incomplete after final chunk.');
+          }
         }
-      } catch (e) {}
-    }
-    let playlistId = null;
-    let playlistTitle = (playlistName || '').trim();
-    if (playlistTitle) {
-      try {
-        const plListRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50', {
-          headers: { 'Authorization': `Bearer ${accessToken}` }
-        });
-        if (plListRes.ok) {
-          const plData = await plListRes.json();
-          const existing = (plData.items || []).find((p) => (p.snippet?.title || '').trim().toLowerCase() === playlistTitle.toLowerCase());
-          if (existing) {
-            playlistId = existing.id;
-          } else {
-            const plCreateRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ snippet: { title: playlistTitle, description: 'AI Movies created with CinemaForge Studio' }, status: { privacyStatus: 'public' } })
-            });
-            if (plCreateRes.ok) {
-              const plCreated = await plCreateRes.json();
-              playlistId = plCreated.id;
+
+        for await (const rawChunk of vidRes.body) {
+          pending = Buffer.concat([pending, Buffer.from(rawChunk)]);
+          while (pending.length >= CHUNK_SIZE) {
+            const slice = pending.subarray(0, CHUNK_SIZE);
+            pending = pending.subarray(CHUNK_SIZE);
+            await sendChunk(slice, offset + slice.length >= totalSize);
+          }
+        }
+        if (pending.length > 0) {
+          await sendChunk(pending, true);
+        }
+        if (!upData?.id) throw new Error('YouTube did not return a video ID.');
+
+        let thumbUploaded = false;
+        if (thumbUrl && !isShort) {
+          try {
+            const thRes = await fetch(thumbUrl);
+            if (thRes.ok) {
+              const thBuf = Buffer.from(await thRes.arrayBuffer());
+              const thUp = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${upData.id}`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'image/png' },
+                body: thBuf
+              });
+              thumbUploaded = thUp.ok;
             }
-          }
-          if (playlistId) {
-            await fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId: upData.id } } })
-            });
-          }
+          } catch (e) {}
         }
-      } catch (plErr) { console.error('Playlist note:', plErr.message); }
-    }
-    // Auto-cleanup temporary ref_images & uploaded_clips on GitHub after Full Movie YouTube upload
-    if (!isShort) {
-    try {
-      const ghToken = process.env.GITHUB_TOKEN;
-      const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
-      if (ghToken) {
-        const ghH = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
-        for (const folder of ['ref_images', 'uploaded_clips']) {
-          const lr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${folder}`, { headers: ghH });
-          if (lr.ok) {
-            const items = await lr.json();
-            if (Array.isArray(items)) {
-              for (const it of items) {
-                await fetch(`https://api.github.com/repos/${ghRepo}/contents/${it.path}`, {
-                  method: 'DELETE',
-                  headers: ghH,
-                  body: JSON.stringify({ message: `Auto-cleanup ${it.name} after YouTube upload`, sha: it.sha })
+        let playlistId = null;
+        let playlistTitle = (playlistName || '').trim();
+        if (playlistTitle) {
+          try {
+            const plListRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50', {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (plListRes.ok) {
+              const plData = await plListRes.json();
+              const existing = (plData.items || []).find((p) => (p.snippet?.title || '').trim().toLowerCase() === playlistTitle.toLowerCase());
+              if (existing) {
+                playlistId = existing.id;
+              } else {
+                const plCreateRes = await fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status', {
+                  method: 'POST',
+                  headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ snippet: { title: playlistTitle, description: 'AI Movies created with CinemaForge Studio' }, status: { privacyStatus: 'public' } })
+                });
+                if (plCreateRes.ok) {
+                  const plCreated = await plCreateRes.json();
+                  playlistId = plCreated.id;
+                }
+              }
+              if (playlistId) {
+                await fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
+                  method: 'POST',
+                  headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId: upData.id } } })
                 });
               }
             }
-          }
+          } catch (plErr) { console.error('Playlist note:', plErr.message); }
         }
+        if (!isShort) {
+          try {
+            const ghToken = process.env.GITHUB_TOKEN;
+            const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+            if (ghToken) {
+              const ghH = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
+              for (const folder of ['ref_images', 'uploaded_clips']) {
+                const lr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${folder}`, { headers: ghH });
+                if (lr.ok) {
+                  const items = await lr.json();
+                  if (Array.isArray(items)) {
+                    for (const it of items) {
+                      await fetch(`https://api.github.com/repos/${ghRepo}/contents/${it.path}`, {
+                        method: 'DELETE',
+                        headers: ghH,
+                        body: JSON.stringify({ message: `Auto-cleanup ${it.name} after YouTube upload`, sha: it.sha })
+                      });
+                    }
+                  }
+                }
+              }
+            }
+          } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
+        }
+        ytUploadState = {
+          status: 'done',
+          progress: 100,
+          uploadedMB: Math.round(totalSize / 1048576),
+          totalMB: Math.round(totalSize / 1048576),
+          error: null,
+          result: { status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: !isShort, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` }
+        };
+      } catch (bgErr) {
+        ytUploadState = { ...ytUploadState, status: 'error', error: bgErr.message };
       }
-    } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
-    }
-    res.json({ status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: true, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` });
+    })();
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
