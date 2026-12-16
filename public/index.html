@@ -2337,7 +2337,8 @@
         if (!file) return;
         const st = document.getElementById('queue-upload-status');
         st.textContent = '⏳ Uploading & auto-naming...';
-        if (typeof autoCaptureLastFrame === 'function') autoCaptureLastFrame(file, num, queueIndex);
+        const isFirstUpload = !(state.uploadedClips || []).some((fn) => fn.startsWith(num));
+        if (isFirstUpload && typeof autoCaptureLastFrame === 'function') autoCaptureLastFrame(file, num, queueIndex);
         try {
           const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
           const fd = new FormData();
@@ -2997,7 +2998,8 @@
       const file = input.files?.[0];
       if (!file) return;
       const num = getClipNum(state.scenes[idx], idx);
-      autoCaptureLastFrame(file, num, idx);
+      const isFirstUpload = !(state.uploadedClips || []).some((fn) => fn.startsWith(num));
+      if (isFirstUpload) autoCaptureLastFrame(file, num, idx);
       showToast(`⏳ Uploading ${num}_clip.mp4...`);
       try {
         const renamed = new File([file], `${num}_clip.mp4`, { type: file.type || 'video/mp4' });
