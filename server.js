@@ -735,22 +735,34 @@ app.get('/api/youtube/callback', async (req, res) => {
 });
 
 async function getYouTubeAccessToken(db) {
-  const refreshToken = process.env.YOUTUBE_REFRESH_TOKEN || db.youtubeTokens?.refresh_token;
-  if (refreshToken && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) {
+  const clientId = (process.env.YOUTUBE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.YOUTUBE_CLIENT_SECRET || '').trim();
+  const candidates = [
+    (process.env.YOUTUBE_REFRESH_TOKEN || '').trim(),
+    (db.youtubeTokens?.refresh_token || '').trim()
+  ].filter((v, i, a) => v && a.indexOf(v) === i);
+
+  if (candidates.length && (!clientId || !clientSecret)) {
+    return { token: null, error: 'Render Environment-ൽ YOUTUBE_CLIENT_ID അല്ലെങ്കിൽ YOUTUBE_CLIENT_SECRET കാണുന്നില്ല (അല്ലെങ്കിൽ സ്പേസ് ഉണ്ട്).' };
+  }
+  let lastErr = '';
+  for (const rt of candidates) {
     const r = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: process.env.YOUTUBE_CLIENT_ID,
-        client_secret: process.env.YOUTUBE_CLIENT_SECRET,
-        refresh_token: refreshToken,
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: rt,
         grant_type: 'refresh_token'
       })
     });
     const j = await r.json();
-    if (j.access_token) return j.access_token;
+    if (j.access_token) return { token: j.access_token, error: null };
+    lastErr = `${j.error || r.status}: ${j.error_description || 'Token refresh failed'}`;
   }
-  return db.youtubeTokens?.access_token || null;
+  if (db.youtubeTokens?.access_token) return { token: db.youtubeTokens.access_token, error: null };
+  return { token: null, error: lastErr || 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' };
 }
 
 app.get('/api/youtube/status', (req, res) => {
@@ -761,9 +773,10 @@ app.get('/api/youtube/status', (req, res) => {
 
 app.post('/api/youtube/schedule-upload', async (req, res) => {
   const db = readDB();
-  const accessToken = await getYouTubeAccessToken(db);
+  const authRes = await getYouTubeAccessToken(db);
+  const accessToken = authRes?.token;
   if (!accessToken) {
-    return res.status(401).json({ error: 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' });
+    return res.status(401).json({ error: authRes?.error || 'Please connect your YouTube channel first (or set YOUTUBE_REFRESH_TOKEN in Render).' });
   }
   const { title, description, tags, publishAt, videoUrl, thumbUrl, playlistName, isShort } = req.body || {};
   if (!videoUrl) return res.status(400).json({ error: 'Render the 4K video first so videoUrl is available.' });
