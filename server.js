@@ -686,23 +686,34 @@ Return ONLY valid JSON:
   }
 });
 
+function getYtRedirectUri(req) {
+  const envUri = (process.env.YOUTUBE_REDIRECT_URI || '').trim();
+  if (envUri) return envUri;
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  const host = req.headers['x-forwarded-host'] || req.get('host') || 'cinemaforge-app-1.onrender.com';
+  return `${proto}://${host}/api/youtube/callback`;
+}
+
 app.get('/api/youtube/auth-url', (req, res) => {
-  const clientId = process.env.YOUTUBE_CLIENT_ID;
-  const redirectUri = process.env.YOUTUBE_REDIRECT_URI || 'https://cinemaforge-app.onrender.com/api/youtube/callback';
+  const clientId = (process.env.YOUTUBE_CLIENT_ID || '').trim();
+  const redirectUri = getYtRedirectUri(req);
   if (!clientId) {
     return res.status(400).json({ error: 'Set YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in Render Environment to enable 1-click YouTube upload.' });
   }
   const scope = encodeURIComponent('https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube');
-  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
-  res.json({ url });
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
+  res.json({ url, redirectUri });
 });
 
 app.get('/api/youtube/callback', async (req, res) => {
+  if (req.query.error) {
+    return res.status(400).send(`<h3>❌ Google OAuth Error: ${req.query.error}</h3><p>${req.query.error_description || ''}</p>`);
+  }
   const code = req.query.code;
-  const clientId = process.env.YOUTUBE_CLIENT_ID;
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-  const redirectUri = process.env.YOUTUBE_REDIRECT_URI || 'https://cinemaforge-app.onrender.com/api/youtube/callback';
-  if (!code || !clientId || !clientSecret) return res.status(400).send('Missing OAuth configuration.');
+  const clientId = (process.env.YOUTUBE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.YOUTUBE_CLIENT_SECRET || '').trim();
+  const redirectUri = getYtRedirectUri(req);
+  if (!code || !clientId || !clientSecret) return res.status(400).send('Missing OAuth configuration (YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET).');
   try {
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -710,10 +721,14 @@ app.get('/api/youtube/callback', async (req, res) => {
       body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' })
     });
     const tokens = await tokenRes.json();
+    if (!tokenRes.ok || tokens.error || !tokens.access_token) {
+      return res.status(400).send(`<h3>❌ Token Exchange Failed: ${tokens.error || tokenRes.status}</h3><p>${tokens.error_description || JSON.stringify(tokens)}</p><p>Redirect URI used: <code>${redirectUri}</code></p>`);
+    }
     const db = readDB();
     db.youtubeTokens = tokens;
     writeDB(db);
-    res.send('<h2>✅ YouTube Channel Connected! You can close this tab and return to CinemaForge Studio.</h2>');
+    const rtBox = tokens.refresh_token ? `<p>Render-ൽ സ്ഥിരമായി സേവ് ചെയ്യാൻ <b>YOUTUBE_REFRESH_TOKEN</b> ആയി ഇതു പേസ്റ്റ് ചെയ്യുക:</p><textarea readonly style="width:100%;padding:8px;font-family:monospace;" rows="3">${tokens.refresh_token}</textarea>` : '';
+    res.send(`<h2>✅ YouTube Channel Connected!</h2>${rtBox}<p><a href="/">← CinemaForge Studio-യിലേക്ക് മടങ്ങുക</a></p>`);
   } catch (err) {
     res.status(500).send(err.message);
   }
