@@ -11,7 +11,11 @@ const DB_FILE = path.join(__dirname, 'database.json');
 
 app.use(cors());
 app.use(express.json({ limit: '6mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+app.use(express.static(path.join(__dirname, 'public'), { etag: false, maxAge: 0 }));
 
 function readDB() {
   if (!fs.existsSync(DB_FILE)) {
@@ -633,12 +637,15 @@ app.get('/api/render-status', async (req, res) => {
 
     const relRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/latest`, { headers });
     const relData = relRes.ok ? await relRes.json() : null;
+    const totalEstSec = 300;
+    const estimatedRemainingSec = latestRun?.status === 'completed' ? 0 : Math.max(15, totalEstSec - elapsedSec);
     res.json({
       runStatus: latestRun?.status || 'idle',
       conclusion: latestRun?.conclusion || null,
       progressPercent,
       stageLabel,
       elapsedSec,
+      estimatedRemainingSec,
       runUrl: latestRun?.html_url || `https://github.com/${ghRepo}/actions`,
       releaseUrl: relData?.html_url || `https://github.com/${ghRepo}/releases`,
       assets: (relData?.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url }))
