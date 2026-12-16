@@ -1972,7 +1972,20 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to start render');
-        box.innerHTML = `<p class="text-emerald-300 font-semibold">✅ Render started! Wait 2–4 minutes, then tap Check Status.</p><p><a href="${data.actionsUrl}" target="_blank" class="text-sky-400 underline">Open GitHub Actions</a></p>`;
+        if (window._movieRenderPoll) clearInterval(window._movieRenderPoll);
+        window._movieRenderPoll = setInterval(() => refreshRenderStatus(true), 6000);
+        setTimeout(() => refreshRenderStatus(true), 2500);
+        box.innerHTML = `
+          <div class="space-y-1.5 bg-slate-900 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-amber-300">⏳ 4K റെൻഡറിംഗ് തുടങ്ങി...</span>
+              <span class="font-extrabold text-amber-400">5%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-amber-500 transition-all duration-500" style="width:5%"></div>
+            </div>
+          </div>
+          <p class="text-emerald-300 font-semibold">✅ Render started! (ഓരോ 6 സെക്കൻഡിലും പെർസെന്റജ് തനിയെ അപ്‌ഡേറ്റ് ആകും)</p><p><a href="${data.actionsUrl}" target="_blank" class="text-sky-400 underline">Open GitHub Actions</a></p>`;
       } catch (err) {
         box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
       }
