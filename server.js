@@ -772,6 +772,93 @@ app.get('/api/youtube/status', (req, res) => {
 });
 
 let ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+    if (typeof clipPreviewCache !== 'undefined') clipPreviewCache.clear();
+
+async function cleanupGitHubProject(deleteReleases = false) {
+  const ghToken = (process.env.GITHUB_TOKEN || '').trim();
+  const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
+  if (!ghToken) return { deletedCount: 0, note: 'GITHUB_TOKEN not set' };
+  const ghH = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
+  let deletedCount = 0;
+
+  for (const folder of ['ref_images', 'uploaded_clips']) {
+    try {
+      const lr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${folder}`, { headers: ghH });
+      if (lr.ok) {
+        const items = await lr.json();
+        if (Array.isArray(items)) {
+          for (const it of items) {
+            const dr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${it.path}`, {
+              method: 'DELETE',
+              headers: ghH,
+              body: JSON.stringify({ message: `Cleanup ${it.name}`, sha: it.sha })
+            });
+            if (dr.ok) deletedCount++;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  for (const rootFile of ['song.mp3', 'bgm.mp3', 'render_job.json']) {
+    try {
+      const fr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${rootFile}`, { headers: ghH });
+      if (fr.ok) {
+        const fj = await fr.json();
+        if (fj.sha) {
+          const dr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${rootFile}`, {
+            method: 'DELETE',
+            headers: ghH,
+            body: JSON.stringify({ message: `Cleanup ${rootFile}`, sha: fj.sha })
+          });
+          if (dr.ok) deletedCount++;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (deleteReleases) {
+    try {
+      const rr = await fetch(`https://api.github.com/repos/${ghRepo}/releases?per_page=20`, { headers: ghH });
+      if (rr.ok) {
+        const rels = await rr.json();
+        if (Array.isArray(rels)) {
+          for (const rel of rels) {
+            await fetch(`https://api.github.com/repos/${ghRepo}/releases/${rel.id}`, { method: 'DELETE', headers: ghH });
+            if (rel.tag_name) {
+              await fetch(`https://api.github.com/repos/${ghRepo}/git/refs/tags/${encodeURIComponent(rel.tag_name)}`, { method: 'DELETE', headers: ghH });
+            }
+            deletedCount++;
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const wr = await fetch(`https://api.github.com/repos/${ghRepo}/actions/runs?per_page=20`, { headers: ghH });
+      if (wr.ok) {
+        const wj = await wr.json();
+        for (const run of (wj.workflow_runs || [])) {
+          if (run.status === 'completed') {
+            await fetch(`https://api.github.com/repos/${ghRepo}/actions/runs/${run.id}`, { method: 'DELETE', headers: ghH });
+            deletedCount++;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  return { deletedCount };
+}
+
+app.post('/api/cleanup-project', async (req, res) => {
+  try {
+    const deleteReleases = Boolean(req.body?.deleteReleases ?? true);
+    const out = await cleanupGitHubProject(deleteReleases);
+    ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.get('/api/youtube/upload-status', (req, res) => {
   res.json(ytUploadState);
@@ -923,37 +1010,14 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
             }
           } catch (plErr) { console.error('Playlist note:', plErr.message); }
         }
-        if (!isShort) {
-          try {
-            const ghToken = process.env.GITHUB_TOKEN;
-            const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
-            if (ghToken) {
-              const ghH = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
-              for (const folder of ['ref_images', 'uploaded_clips']) {
-                const lr = await fetch(`https://api.github.com/repos/${ghRepo}/contents/${folder}`, { headers: ghH });
-                if (lr.ok) {
-                  const items = await lr.json();
-                  if (Array.isArray(items)) {
-                    for (const it of items) {
-                      await fetch(`https://api.github.com/repos/${ghRepo}/contents/${it.path}`, {
-                        method: 'DELETE',
-                        headers: ghH,
-                        body: JSON.stringify({ message: `Auto-cleanup ${it.name} after YouTube upload`, sha: it.sha })
-                      });
-                    }
-                  }
-                }
-              }
-            }
-          } catch (cleanErr) { console.error('Cleanup note:', cleanErr.message); }
-        }
+        // Auto-cleanup disabled: user controls cleanup safely via Fresh Start (New Movie) button.
         ytUploadState = {
           status: 'done',
           progress: 100,
           uploadedMB: Math.round(totalSize / 1048576),
           totalMB: Math.round(totalSize / 1048576),
           error: null,
-          result: { status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: !isShort, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` }
+          result: { status: 'uploaded', videoId: upData.id, thumbUploaded, playlistId, playlistTitle, aiLabelSet: true, cleanedUp: false, youtubeUrl: `https://studio.youtube.com/video/${upData.id}/edit` }
         };
       } catch (bgErr) {
         ytUploadState = { ...ytUploadState, status: 'error', error: bgErr.message };
