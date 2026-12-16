@@ -831,7 +831,7 @@ app.post('/api/youtube/schedule-upload', async (req, res) => {
 
     (async () => {
       try {
-        const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB (multiple of 256 KB)
+        const CHUNK_SIZE = 32 * 1024 * 1024; // 32 MB (multiple of 256 KB, 4x faster)
         let pending = Buffer.alloc(0);
         let offset = 0;
         let upData = null;
