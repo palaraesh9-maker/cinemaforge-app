@@ -584,11 +584,61 @@ app.get('/api/render-status', async (req, res) => {
     const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
     const runsData = await (await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/render_movie.yml/runs?per_page=1`, { headers })).json();
     const latestRun = runsData.workflow_runs?.[0];
+    let progressPercent = 0;
+    let stageLabel = 'Idle';
+    let elapsedSec = 0;
+
+    if (latestRun) {
+      const startMs = new Date(latestRun.run_started_at || latestRun.created_at || Date.now()).getTime();
+      elapsedSec = Math.max(0, Math.round((Date.now() - startMs) / 1000));
+      if (latestRun.status === 'completed') {
+        progressPercent = 100;
+        stageLabel = latestRun.conclusion === 'success' ? 'Completed (100%)' : `Finished (${latestRun.conclusion || 'done'})`;
+      } else if (latestRun.status === 'queued' || latestRun.status === 'waiting') {
+        progressPercent = 5;
+        stageLabel = 'Queued on GitHub Actions...';
+      } else {
+        progressPercent = 12;
+        stageLabel = 'Setting up FFmpeg & Fonts...';
+        try {
+          const jobsRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/runs/${latestRun.id}/jobs`, { headers });
+          if (jobsRes.ok) {
+            const jobsData = await jobsRes.json();
+            const job = jobsData.jobs?.[0];
+            const steps = job?.steps || [];
+            const activeStep = steps.find((s) => s.status === 'in_progress') || steps.filter((s) => s.status === 'completed').slice(-1)[0];
+            if (activeStep) {
+              const sName = (activeStep.name || '').toLowerCase();
+              stageLabel = activeStep.name || 'Rendering...';
+              if (sName.includes('checkout') || sName.includes('python')) {
+                progressPercent = 12;
+              } else if (sName.includes('install') || sName.includes('ffmpeg') || sName.includes('font')) {
+                progressPercent = 20;
+              } else if (sName.includes('render') || sName.includes('movie') || sName.includes('script')) {
+                const stepStart = new Date(activeStep.started_at || latestRun.run_started_at || Date.now()).getTime();
+                const renderSec = Math.max(0, (Date.now() - stepStart) / 1000);
+                // Smoothly advance from 25% to 92% over ~4.5 minutes of 4K rendering
+                progressPercent = Math.min(92, Math.round(25 + (renderSec / 270) * 67));
+              } else if (sName.includes('release') || sName.includes('upload') || sName.includes('artifact')) {
+                progressPercent = 96;
+              } else {
+                const doneCount = steps.filter((s) => s.status === 'completed').length;
+                progressPercent = Math.min(95, Math.max(15, Math.round((doneCount / Math.max(1, steps.length)) * 100)));
+              }
+            }
+          }
+        } catch (je) {}
+      }
+    }
+
     const relRes = await fetch(`https://api.github.com/repos/${ghRepo}/releases/latest`, { headers });
     const relData = relRes.ok ? await relRes.json() : null;
     res.json({
       runStatus: latestRun?.status || 'idle',
       conclusion: latestRun?.conclusion || null,
+      progressPercent,
+      stageLabel,
+      elapsedSec,
       runUrl: latestRun?.html_url || `https://github.com/${ghRepo}/actions`,
       releaseUrl: relData?.html_url || `https://github.com/${ghRepo}/releases`,
       assets: (relData?.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url }))
