@@ -658,8 +658,9 @@
             <label for="yt-playlist-name" class="block text-xs text-slate-400 mb-1">YouTube Playlist (തനിയെ ഉണ്ടാക്കി ചേർക്കും)</label>
             <input id="yt-playlist-name" type="text" value="CinemaForge AI Movies" placeholder="Playlist name (optional)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
           </div>
-          <div class="flex items-end">
-            <button type="button" id="yt-upload-btn" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">📤 Upload & Schedule to YouTube</button>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2 sm:col-span-2">
+            <button type="button" id="yt-upload-btn" class="flex-1 py-2.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">📤 Upload Full Movie to YouTube</button>
+            <button type="button" id="yt-upload-short-btn" class="flex-1 py-2.5 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">📱 Upload 9:16 Shorts Teaser</button>
           </div>
         </div>
         <div id="yt-upload-status" class="text-xs text-slate-300"></div>
@@ -2107,7 +2108,7 @@
       try {
         const statusRes = await fetch('/api/render-status');
         const statusData = await statusRes.json();
-        const mp4 = (statusData.assets || []).find((a) => a.name.endsWith('.mp4'));
+        const mp4 = (statusData.assets || []).find((a) => a.name === 'Full_Movie_4K.mp4') || (statusData.assets || []).find((a) => a.name.endsWith('.mp4') && !a.name.toLowerCase().includes('shorts'));
         const thumb = (statusData.assets || []).find((a) => a.name.toLowerCase().includes('thumbnail'));
         if (!mp4) throw new Error('Render the 4K movie in Step 5 first!');
         const res = await fetch('/api/youtube/schedule-upload', {
@@ -2125,7 +2126,39 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
+        if (data.videoId) window._lastUploadedFullMovieUrl = `https://youtu.be/${data.videoId}`;
         const plTxt = data.playlistId ? ` & Added to "${data.playlistTitle}"` : ''; st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded${plTxt}! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`; showDoneModal('🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ 4K സിനിമയും തംബ്നെയിലും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
+      } catch (err) {
+        st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
+      }
+    });
+
+
+    document.getElementById('yt-upload-short-btn')?.addEventListener('click', async () => {
+      const st = document.getElementById('yt-upload-status');
+      st.innerHTML = '<span class="text-sky-300">⏳ 9:16 Shorts Teaser കണ്ടെത്തി YouTube-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്നു...</span>';
+      try {
+        const statusRes = await fetch('/api/render-status');
+        const statusData = await statusRes.json();
+        const shortMp4 = (statusData.assets || []).find((a) => a.name.toLowerCase().includes('shorts') && a.name.endsWith('.mp4'));
+        if (!shortMp4) throw new Error('ഈ Release-ൽ Shorts_Teaser_9x16.mp4 ഇല്ല. പുതിയ അപ്‌ഡേറ്റിന് ശേഷം Render ചെയ്താലേ 1-Tap Short Release-ൽ വരൂ (ഇപ്പോൾ GitHub Actions Artifact-ൽ നിന്ന് ഡൗൺലോഡ് ചെയ്യാം).');
+        const fullLinkNote = window._lastUploadedFullMovieUrl ? `\n\n🎬 Watch Full Movie: ${window._lastUploadedFullMovieUrl}` : '';
+        const res = await fetch('/api/youtube/schedule-upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            isShort: true,
+            title: `${state.ytTitle || state.projectTitle || 'CinemaForge'} Teaser`,
+            description: `${state.projectLogline || ''}${fullLinkNote}\n#Shorts #MalayalamShortFilm #CinemaForge`,
+            tags: `${state.ytTags || ''}, Shorts, Malayalam Shorts`,
+            publishAt: document.getElementById('yt-schedule-time').value,
+            playlistName: document.getElementById('yt-playlist-name')?.value?.trim() || '',
+            videoUrl: shortMp4.url
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        st.innerHTML = `<span class="text-sky-400 font-bold">✅ 9:16 Shorts Teaser Uploaded! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`;
       } catch (err) {
         st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
       }
