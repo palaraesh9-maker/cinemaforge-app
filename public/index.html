@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CinemaForge Studio — 5–7 Min YouTube Film Production</title>
+  <title>CinemaForge Studio v12.5 — 5–7 Min YouTube Film Production</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1916,19 +1916,73 @@
       }
     });
 
-    async function refreshRenderStatus() {
+    function startRenderCountdown(initialSec) {
+      window._renderRemSec = Math.max(0, Number(initialSec || 0));
+      if (window._renderTickTimer) clearInterval(window._renderTickTimer);
+      const updateEl = () => {
+        const el = document.getElementById('render-countdown-clock');
+        if (!el) return;
+        const s = Math.max(0, window._renderRemSec || 0);
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        el.textContent = `${mm}:${ss}`;
+      };
+      updateEl();
+      window._renderTickTimer = setInterval(() => {
+        if (window._renderRemSec > 1) {
+          window._renderRemSec -= 1;
+          updateEl();
+        }
+      }, 1000);
+    }
+
+    async function refreshRenderStatus(silent = false) {
+      if (window._renderStatusBusy) return;
+      window._renderStatusBusy = true;
       const box = document.getElementById('render-status-box');
+      const chkBtn = document.getElementById('check-render-btn');
       box.classList.remove('hidden');
-      box.innerHTML = '<p class="text-amber-300">Checking render worker status...</p>';
+      if (!box.innerHTML.trim() && !silent) {
+        box.innerHTML = '<p class="text-amber-300">Checking render worker status...</p>';
+      }
+      if (chkBtn && !silent) chkBtn.textContent = '⏳ Checking...';
       try {
-        const res = await fetch('/api/render-status');
+        const res = await fetch('/api/render-status?t=' + Date.now());
         const data = await res.json();
+        const isDone = data.runStatus === 'completed';
+        const remSec = Number(data.estimatedRemainingSec || 240);
+        if (isDone) {
+          if (window._renderTickTimer) { clearInterval(window._renderTickTimer); window._renderTickTimer = null; }
+        } else {
+          startRenderCountdown(remSec);
+        }
+
+        // In-place update when already showing progress box to avoid ANY screen flicker/blink
+        const existingStage = document.getElementById('render-stage-label');
+        const existingWorker = document.getElementById('render-worker-state');
+        if (!isDone && existingStage && existingWorker && !document.getElementById('render-done-media')) {
+          existingStage.textContent = `⏳ ${data.stageLabel || '4K റെൻഡറിംഗ് നടക്കുന്നു...'}`;
+          existingWorker.innerHTML = `Worker Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}`;
+          return;
+        }
+
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        const timerHtml = isDone
+          ? `<div class="bg-emerald-500/10 border border-emerald-500/40 rounded-xl p-3 flex items-center justify-between text-xs">
+               <span id="render-stage-label" class="font-bold text-emerald-300">✅ റെൻഡർ പൂർത്തിയായി!</span>
+               <span class="font-extrabold text-emerald-400">00:00</span>
+             </div>`
+          : `<div class="bg-slate-900 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between text-xs">
+               <span id="render-stage-label" class="font-bold text-amber-300">⏳ ${data.stageLabel || '4K റെൻഡറിംഗ് നടക്കുന്നു...'}</span>
+               <span id="render-countdown-clock" class="font-mono text-base font-extrabold text-amber-400">${mm}:${ss}</span>
+             </div>`;
         const assets = data.assets || [];
         const mp4Asset = assets.find((a) => a.name.endsWith('.mp4'));
         const thumbAsset = assets.find((a) => a.name.toLowerCase().includes('thumbnail'));
         const links = assets.map((a) => `<a href="${a.url}" target="_blank" class="inline-block px-3 py-1.5 rounded bg-emerald-500 text-slate-950 font-bold mr-2 mt-1">⬇ ${a.name}</a>`).join('');
         const playerHtml = mp4Asset ? `
-          <div class="mt-3 space-y-2">
+          <div id="render-done-media" class="mt-3 space-y-2">
             <p class="text-xs font-semibold text-amber-300">🎬 In-App Movie Preview (No Download Needed):</p>
             <video controls playsinline class="w-full rounded-xl border border-slate-700 bg-black" src="${mp4Asset.url}"></video>
           </div>` : '';
@@ -1938,14 +1992,23 @@
             <img src="${thumbAsset.url}" alt="Thumbnail Preview" class="w-full max-w-sm rounded-xl border border-slate-700" />
           </div>` : '';
         box.innerHTML = `
-          <p>Worker Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}</p>
+          ${timerHtml}
+          <p id="render-worker-state" class="pt-1">Worker Status: <b class="text-amber-300">${data.runStatus || 'idle'}</b> ${data.conclusion ? `(${data.conclusion})` : ''}</p>
           <p><a href="${data.runUrl}" target="_blank" class="text-sky-400 underline">View GitHub Actions Progress</a> | <a href="${data.releaseUrl}" target="_blank" class="text-sky-400 underline">All Movie Downloads</a></p>
-          ${playerHtml}
-          ${thumbHtml}
-          ${links ? `<div class="pt-2">${links}</div>` : ''}
+          ${isDone ? playerHtml : ''}
+          ${isDone ? thumbHtml : ''}
+          ${isDone && links ? `<div class="pt-2">${links}</div>` : ''}
         `;
+        if (isDone && window._movieRenderPoll) {
+          clearInterval(window._movieRenderPoll);
+          window._movieRenderPoll = null;
+          showDoneModal('🎉 ഫൈനൽ 4K സിനിമ റെഡി!', 'താഴെ ഇപ്പോൾ തന്നെ സിനിമ പ്ലേ ചെയ്ത് കാണാം. അതിനുശേഷം Tab 6 വഴി YouTube-ലേക്ക് അപ്‌ലോഡ് ചെയ്യാം.');
+        }
       } catch (err) {
-        box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+        if (!silent && !box.innerHTML.trim()) box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
+      } finally {
+        window._renderStatusBusy = false;
+        if (chkBtn) chkBtn.textContent = '🔄 Check Status';
       }
     }
 
@@ -1975,17 +2038,13 @@
         if (window._movieRenderPoll) clearInterval(window._movieRenderPoll);
         window._movieRenderPoll = setInterval(() => refreshRenderStatus(true), 6000);
         setTimeout(() => refreshRenderStatus(true), 2500);
+        startRenderCountdown(300);
         box.innerHTML = `
-          <div class="space-y-1.5 bg-slate-900 border border-slate-800 rounded-xl p-3">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-amber-300">⏳ 4K റെൻഡറിംഗ് തുടങ്ങി...</span>
-              <span class="font-extrabold text-amber-400">5%</span>
-            </div>
-            <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
-              <div class="h-full bg-amber-500 transition-all duration-500" style="width:5%"></div>
-            </div>
+          <div class="bg-slate-900 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between text-xs">
+            <span class="font-bold text-amber-300">⏳ 4K റെൻഡറിംഗ് തുടങ്ങി (ബാക്കി സമയം):</span>
+            <span id="render-countdown-clock" class="font-mono text-base font-extrabold text-amber-400">05:00</span>
           </div>
-          <p class="text-emerald-300 font-semibold">✅ Render started! (ഓരോ 6 സെക്കൻഡിലും പെർസെന്റജ് തനിയെ അപ്‌ഡേറ്റ് ആകും)</p><p><a href="${data.actionsUrl}" target="_blank" class="text-sky-400 underline">Open GitHub Actions</a></p>`;
+          <p class="text-emerald-300 font-semibold">✅ Render started! (സമയം തനിയെ കുറഞ്ഞുകൊണ്ടിരിക്കും)</p><p><a href="${data.actionsUrl}" target="_blank" class="text-sky-400 underline">Open GitHub Actions</a></p>`;
       } catch (err) {
         box.innerHTML = `<p class="text-rose-400">${err.message}</p>`;
       }
