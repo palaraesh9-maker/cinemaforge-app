@@ -2116,15 +2116,57 @@
       }
     });
 
+    async function safeJson(res) {
+      const txt = await res.text();
+      try { return JSON.parse(txt); } catch { throw new Error(txt ? txt.slice(0, 140) : `Server error (${res.status})`); }
+    }
+
+    (async () => {
+      try {
+        const sr = await fetch('/api/youtube/upload-status');
+        const sd = await sr.json();
+        const st = document.getElementById('yt-upload-status');
+        if (sd.status === 'uploading' && st) {
+          st.innerHTML = `<span class="text-amber-300 font-semibold">⏳ YouTube-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്നു: ${sd.progress}% (${sd.uploadedMB} MB / ${sd.totalMB} MB)...</span>`;
+          pollYouTubeUpload(st, false);
+        }
+      } catch (_) {}
+    })();
+
+    async function pollYouTubeUpload(st, isShort) {
+      if (window._ytUploadPoll) clearInterval(window._ytUploadPoll);
+      window._ytUploadPoll = setInterval(async () => {
+        try {
+          const r = await fetch('/api/youtube/upload-status');
+          const s = await safeJson(r);
+          if (s.status === 'uploading') {
+            st.innerHTML = `<span class="text-amber-300 font-semibold">⏳ YouTube-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്നു: ${s.progress}% (${s.uploadedMB} MB / ${s.totalMB} MB)...</span>`;
+          } else if (s.status === 'done' && s.result) {
+            clearInterval(window._ytUploadPoll);
+            const data = s.result;
+            if (!isShort && data.videoId) window._lastUploadedFullMovieUrl = `https://youtu.be/${data.videoId}`;
+            const plTxt = data.playlistId ? ` & Added to "${data.playlistTitle}"` : '';
+            st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded${plTxt}! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`;
+            showDoneModal(isShort ? '🎉 9:16 Shorts Teaser അപ്‌ലോഡ് ആയി!' : '🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ വീഡിയോയും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
+          } else if (s.status === 'error') {
+            clearInterval(window._ytUploadPoll);
+            st.innerHTML = `<span class="text-rose-400">${s.error || 'Upload failed'}</span>`;
+          }
+        } catch (e) {}
+      }, 2500);
+    }
+
     document.getElementById('yt-upload-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('yt-upload-btn');
       const st = document.getElementById('yt-upload-status');
-      st.innerHTML = '<span class="text-amber-300">Checking rendered 4K video & uploading to YouTube...</span>';
+      if (btn) btn.disabled = true;
+      st.innerHTML = '<span class="text-amber-300">Checking rendered 4K video & starting YouTube upload...</span>';
       try {
         const statusRes = await fetch('/api/render-status');
-        const statusData = await statusRes.json();
+        const statusData = await safeJson(statusRes);
         const mp4 = (statusData.assets || []).find((a) => a.name === 'Full_Movie_4K.mp4') || (statusData.assets || []).find((a) => a.name.endsWith('.mp4') && !a.name.toLowerCase().includes('shorts'));
         const thumb = (statusData.assets || []).find((a) => a.name.toLowerCase().includes('thumbnail'));
-        if (!mp4) throw new Error('Render the 4K movie in Step 5 first!');
+        if (!mp4) throw new Error('Render the 4K movie in Step 4 first!');
         const res = await fetch('/api/youtube/schedule-upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2132,28 +2174,31 @@
             title: state.ytTitle,
             description: state.projectLogline,
             tags: state.ytTags,
-            publishAt: document.getElementById('yt-schedule-time').value,
+            publishAt: document.getElementById('yt-schedule-time').value ? new Date(document.getElementById('yt-schedule-time').value).toISOString() : '',
             playlistName: document.getElementById('yt-playlist-name')?.value?.trim() || '',
             videoUrl: mp4.url,
             thumbUrl: thumb ? thumb.url : ''
           })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        if (data.videoId) window._lastUploadedFullMovieUrl = `https://youtu.be/${data.videoId}`;
-        const plTxt = data.playlistId ? ` & Added to "${data.playlistTitle}"` : ''; st.innerHTML = `<span class="text-emerald-400 font-bold">✅ Uploaded${plTxt}! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`; showDoneModal('🎉 YouTube അപ്‌ലോഡ് പൂർത്തിയായി!', 'നിങ്ങളുടെ 4K സിനിമയും തംബ്നെയിലും AI ലേബലും സഹിതം YouTube-ൽ അപ്‌ലോഡ് ആയി!');
+        const data = await safeJson(res);
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        if (data.status === 'started') {
+          st.innerHTML = `<span class="text-amber-300 font-semibold">⏳ YouTube അപ്‌ലോഡ് തുടങ്ങി (0% / ${data.totalMB} MB)...</span>`;
+          pollYouTubeUpload(st, false);
+        }
       } catch (err) {
         st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
-
 
     document.getElementById('yt-upload-short-btn')?.addEventListener('click', async () => {
       const st = document.getElementById('yt-upload-status');
       st.innerHTML = '<span class="text-sky-300">⏳ 9:16 Shorts Teaser കണ്ടെത്തി YouTube-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്നു...</span>';
       try {
         const statusRes = await fetch('/api/render-status');
-        const statusData = await statusRes.json();
+        const statusData = await safeJson(statusRes);
         const shortMp4 = (statusData.assets || []).find((a) => a.name.toLowerCase().includes('shorts') && a.name.endsWith('.mp4'));
         if (!shortMp4) throw new Error('ഈ Release-ൽ Shorts_Teaser_9x16.mp4 ഇല്ല. പുതിയ അപ്‌ഡേറ്റിന് ശേഷം Render ചെയ്താലേ 1-Tap Short Release-ൽ വരൂ (ഇപ്പോൾ GitHub Actions Artifact-ൽ നിന്ന് ഡൗൺലോഡ് ചെയ്യാം).');
         const fullLinkNote = window._lastUploadedFullMovieUrl ? `\n\n🎬 Watch Full Movie: ${window._lastUploadedFullMovieUrl}` : '';
@@ -2165,14 +2210,17 @@
             title: `${state.ytTitle || state.projectTitle || 'CinemaForge'} Teaser`,
             description: `${state.projectLogline || ''}${fullLinkNote}\n#Shorts #MalayalamShortFilm #CinemaForge`,
             tags: `${state.ytTags || ''}, Shorts, Malayalam Shorts`,
-            publishAt: document.getElementById('yt-schedule-time').value,
+            publishAt: document.getElementById('yt-schedule-time').value ? new Date(document.getElementById('yt-schedule-time').value).toISOString() : '',
             playlistName: document.getElementById('yt-playlist-name')?.value?.trim() || '',
             videoUrl: shortMp4.url
           })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        st.innerHTML = `<span class="text-sky-400 font-bold">✅ 9:16 Shorts Teaser Uploaded! <a href="${data.youtubeUrl}" target="_blank" class="underline">Open in YouTube Studio</a></span>`;
+        const data = await safeJson(res);
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        if (data.status === 'started') {
+          st.innerHTML = `<span class="text-sky-300 font-semibold">⏳ Shorts അപ്‌ലോഡ് തുടങ്ങി (0% / ${data.totalMB} MB)...</span>`;
+          pollYouTubeUpload(st, true);
+        }
       } catch (err) {
         st.innerHTML = `<span class="text-rose-400">${err.message}</span>`;
       }
