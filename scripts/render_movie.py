@@ -885,20 +885,52 @@ with zipfile.ZipFile('output/Reference_Images_Numbered.zip', 'w', zipfile.ZIP_DE
         if os.path.exists(r):
             zf.write(r, os.path.basename(r))
 
-# Generate 9:16 Vertical YouTube Shorts / Reels Teaser (35s) from Full_Movie_4K.mp4
+# Generate 9:16 Vertical YouTube Shorts / Reels Peak-Hook Teaser (20s) from Full_Movie_4K.mp4
 try:
     total_dur = get_audio_duration('output/Full_Movie_4K.mp4')
-    if total_dur >= 20.0:
-        teaser_start = min(max(8.0, total_dur * 0.45), max(0.0, total_dur - 36.0))
-        teaser_len = min(35.0, total_dur - teaser_start)
+    if total_dur >= 16.0:
+        teaser_len = min(20.0, max(12.0, total_dur - 4.0))
+        teaser_start = min(max(8.0, total_dur * 0.65), max(0.0, total_dur - teaser_len - 1.0))
+        if active_items:
+            peak_kw = ('climax', 'twist', 'reveal', 'truth', 'confront', 'hook', 'shock', 'secret', 'verdict', 'arrest', 'danger', 'scream', 'cry', 'fight', 'escape', 'betray', 'revenge', 'suspense', 'breaking')
+            best_score = -1.0
+            cur_t = 0.0
+            for k, it in enumerate(active_items):
+                sc_i = it['sc']
+                cdur = it['dur']
+                if it['idx'] > 0 and not it['is_bookend'] and cur_t <= max(0.0, total_dur - teaser_len - 2.0):
+                    txt = f"{sc_i.get('title', '')} {sc_i.get('dialogue', '')} {sc_i.get('videoPrompt', '')}".lower()
+                    score = 0.0
+                    pos_ratio = cur_t / max(1.0, total_dur)
+                    if 0.60 <= pos_ratio <= 0.86:
+                        score += 3.0
+                    elif 0.12 <= pos_ratio <= 0.25:
+                        score += 2.0
+                    for kw in peak_kw:
+                        if kw in txt:
+                            score += 2.5
+                    dlg = clean_spoken_text(sc_i.get('dialogue', ''))
+                    if dlg:
+                        score += 2.0 + dlg.count('!') * 1.5 + dlg.count('?') * 1.5
+                    if it['is_song']:
+                        score -= 1.5
+                    if score > best_score:
+                        best_score = score
+                        teaser_start = cur_t
+                cur_t += cdur
+                if smooth_flow and k < len(active_items) - 1:
+                    _, td = pick_cinema_transition(it, active_items[k + 1], k == 0, active_items[k + 1]['is_bookend'])
+                    cur_t -= min(td, max(0.08, min(cdur, active_items[k + 1]['dur']) * 0.25))
+        fade_out_t = round(max(1.0, teaser_len - 0.5), 2)
         subprocess.run([
             'ffmpeg', '-y', '-ss', str(round(teaser_start, 2)), '-t', str(round(teaser_len, 2)),
             '-i', 'output/Full_Movie_4K.mp4',
-            '-filter_complex', '[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2[v]',
+            '-filter_complex', f'[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2,fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_t}:d=0.45[v]',
+            '-af', f'afade=t=in:ss=0:d=0.25,afade=t=out:st={fade_out_t}:d=0.45',
             '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-pix_fmt', 'yuv420p',
             '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'output/Shorts_Teaser_9x16.mp4'
         ], check=True)
-        print('Generated 9:16 Shorts Teaser!')
+        print(f'Generated Peak-Hook 20s 9:16 Shorts Teaser from {teaser_start:.2f}s!')
 except Exception as se:
     print('Shorts Teaser skipped:', se)
 
