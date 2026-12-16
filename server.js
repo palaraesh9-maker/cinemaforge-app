@@ -373,7 +373,7 @@ Follow ALL strict rules:
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
 - Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx — NEVER mention musical instruments (trumpets, horns, violins, guitars) inside imagePrompt or videoPrompt so Flow does not draw floating instruments.
-- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts").
+- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts, strictly NO on-screen text, NO subtitles, NO letters, NO logos, NO watermarks, NO floating or hallucinated objects").
 Return ONLY valid JSON:
 {
   "storyComplete": false,
@@ -499,7 +499,7 @@ SFX: ${scene.sfx || ''}
 BGM: ${scene.bgmCue || ''}
 
 Rules:
-1. Keep the exact plot beat, characters, and wardrobe, but enrich videoPrompt with clear physical action, subtle micro-expressions, motivated lighting, and exact camera stability ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts"). Never use "off-camera".
+1. Keep the exact plot beat, characters, and wardrobe, but enrich videoPrompt with clear physical action, subtle micro-expressions, motivated lighting, and exact camera stability ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts, strictly NO on-screen text, NO subtitles, NO letters, NO logos, NO watermarks, NO floating or hallucinated objects"). Never use "off-camera".
 2. Pace spoken dialogue to fill ~7.5-7.9 seconds cleanly at an unhurried natural speed. If 2 characters are in frame and 1 speaks, have the other listen attentively with subtle facial reactions and closed lips. If 2 speak in turn in the same frame, format as 2 lines totaling 15-20 combined words with clear turn order (0-3.9s first speaker, 4.0-7.9s reply).
 3. Dialogue language: ${langRule}.
 Return ONLY valid JSON:
