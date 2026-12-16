@@ -2935,10 +2935,12 @@
       if (useStartFrame && vp && !/(starting frame|reference image)/i.test(vp)) {
         vp = `Use the attached last-frame image strictly as the starting frame, preserving exact lighting, background, positions, and wardrobe. ${vp}`;
       }
-      const vpSafe = vp && !/(continuous shot|natural 8-second motion)/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
+      const vpBase = vp && !/(continuous shot|natural 8-second motion)/i.test(vp) ? `${vp}, natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts` : vp;
+      const strictNoJunk = 'strictly NO on-screen text, NO subtitles, NO captions, NO letters, NO logos, NO watermarks, NO UI overlays, NO floating musical instruments or hallucinated objects, clean photorealistic cinema frame only';
+      const vpSafe = vpBase ? (/strictly NO on-screen text/i.test(vpBase) ? vpBase : `${vpBase}, ${strictNoJunk}`) : strictNoJunk;
       const dlgLine = formatFlowDialogue(sc.dialogue, sc);
       const negBase = (sc.negativePrompt || 'blurry, distorted facial features, shaky cam').trim();
-      const extraNeg = ['on-screen text', 'subtitles', 'Malayalam text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator', 'floating musical instruments', 'trumpets', 'horns']
+      const extraNeg = ['on-screen text', 'subtitles', 'captions', 'letters', 'numbers', 'logos', 'watermarks', 'UI overlays', 'Malayalam text', 'English text', 'gibberish speech', 'extra dialogue', 'voiceover', 'narrator', 'floating musical instruments', 'trumpets', 'horns', 'hallucinated objects']
         .filter((t) => !negBase.toLowerCase().includes(t.toLowerCase()));
       const negSafe = extraNeg.length ? `${negBase}, ${extraNeg.join(', ')}` : negBase;
       return [
