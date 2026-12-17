@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CinemaForge Studio v12.6 — 5–7 Min YouTube Film Production</title>
+  <title>CinemaForge Studio v12.7 — 5–7 Min YouTube Film Production</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,6 +226,39 @@
             </button>
           </div>
         </div>
+
+        <!-- Screenplay Scene-by-Scene Audio Table-Read Player -->
+        <div id="script-audio-player" class="bg-slate-950 border border-sky-500/40 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs sm:text-sm font-bold text-sky-300">🎧 തിരക്കഥ സീനുകളായി കേൾക്കാം (Director's Table Read)</h3>
+              <p id="tts-status-text" class="text-[11px] text-slate-400">Play All അമർത്തിയാൽ Scene 01 മുതൽ അവസാനം വരെ തുടർച്ചയായി വായിച്ചു കേൾപ്പിക്കും.</p>
+            </div>
+            <select id="tts-speed-select" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white">
+              <option value="0.9">0.9x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.15">1.15x</option>
+              <option value="1.3">1.3x</option>
+              <option value="1.5">1.5x</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="tts-prev-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer">⏮</button>
+            <button type="button" id="tts-play-btn" class="px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer">▶ Play All</button>
+            <button type="button" id="tts-pause-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold cursor-pointer">⏸ Pause</button>
+            <button type="button" id="tts-next-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer">⏭</button>
+            <button type="button" id="tts-stop-btn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white text-xs font-semibold cursor-pointer">⏹ Stop</button>
+            <select id="tts-scene-select" class="flex-1 min-w-[160px] rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"></select>
+          </div>
+          <div class="flex flex-wrap gap-3 text-[11px] text-slate-300">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tts-inc-title" type="checkbox" checked class="accent-sky-400" /><span>സീൻ പേര് &amp; സ്ഥലം</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tts-inc-director" type="checkbox" checked class="accent-sky-400" /><span>🎬 Director's Note</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tts-inc-dialogue" type="checkbox" checked class="accent-sky-400" /><span>💬 സംഭാഷണം (Dialogue)</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="tts-inc-action" type="checkbox" class="accent-sky-400" /><span>🎥 ദൃശ്യവിവരണം (Action)</span></label>
+          </div>
+          <div id="tts-now-playing" class="hidden bg-slate-900 border border-sky-500/30 rounded-lg p-3 text-xs text-amber-100 leading-relaxed"></div>
+        </div>
+
         <div id="continuity-bible-box" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🔒 3-View Character, Voice, Location & Prop Continuity Bible</h3>
@@ -979,6 +1012,181 @@
       document.body.removeChild(ta);
     }
 
+    // ---- Screenplay Audio Table-Read Engine (/api/tts MP3 + speechSynthesis fallback) ----
+    let _ttsIdx = 0;
+    let _ttsPlaying = false;
+    let _ttsPaused = false;
+    let _ttsContinuous = true;
+    let _ttsAudio = new Audio();
+    let _ttsChunks = [];
+    let _ttsChunkPos = 0;
+
+    function _syncTtsSelect() {
+      const sel = document.getElementById('tts-scene-select');
+      if (!sel) return;
+      const prev = Number(sel.value || 0);
+      const list = state.scenes || [];
+      if (!list.length) {
+        sel.innerHTML = '<option value="0">സീനുകളൊന്നുമില്ല</option>';
+        return;
+      }
+      sel.innerHTML = list.map((sc, i) => {
+        const n = typeof getClipNum === 'function' ? getClipNum(sc, i) : String(i + 1).padStart(2, '0');
+        return `<option value="${i}">${n}. ${(sc.title || 'Scene ' + n).slice(0, 42)}</option>`;
+      }).join('');
+      sel.value = String(Math.min(Math.max(0, prev), list.length - 1));
+    }
+
+    function _splitTtsText(text, maxLen = 175) {
+      const clean = String(text || '').replace(/[\r\n]+/g, '. ').replace(/\s+/g, ' ').trim();
+      if (!clean) return [];
+      const parts = [];
+      let cur = '';
+      for (const word of clean.split(' ')) {
+        if ((cur + ' ' + word).trim().length > maxLen) {
+          if (cur.trim()) parts.push(cur.trim());
+          cur = word;
+        } else {
+          cur = (cur + ' ' + word).trim();
+        }
+      }
+      if (cur.trim()) parts.push(cur.trim());
+      return parts;
+    }
+
+    function _buildSceneSpeech(sc, idx) {
+      const incTitle = document.getElementById('tts-inc-title')?.checked ?? true;
+      const incDir = document.getElementById('tts-inc-director')?.checked ?? true;
+      const incDlg = document.getElementById('tts-inc-dialogue')?.checked ?? true;
+      const incAct = document.getElementById('tts-inc-action')?.checked ?? false;
+      const lines = [];
+      const n = idx + 1;
+      if (incTitle) lines.push(`സീൻ ${n}. ${sc.title || ''}. ${sc.location ? sc.location + '.' : ''}`);
+      if (incDir && sc.directorNote) lines.push(`സംവിധായകന്റെ കുറിപ്പ്: ${sc.directorNote}`);
+      if (incAct && sc.videoPrompt) lines.push(sc.videoPrompt);
+      if (incDlg && sc.dialogue && !/none\s*\(/i.test(sc.dialogue)) {
+        const dlgClean = String(sc.dialogue).replace(/"/g, '').trim();
+        if (dlgClean) lines.push(dlgClean);
+      }
+      return lines.join('. ');
+    }
+
+    function _stopTts() {
+      _ttsPlaying = false;
+      _ttsPaused = false;
+      try { _ttsAudio.pause(); _ttsAudio.src = ''; } catch (_) {}
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+      const pb = document.getElementById('tts-pause-btn');
+      if (pb) pb.textContent = '⏸ Pause';
+      const st = document.getElementById('tts-status-text');
+      if (st) st.textContent = 'നിർത്തിവെച്ചു.';
+    }
+
+    function _playNextTtsChunk() {
+      if (!_ttsPlaying || _ttsPaused) return;
+      if (_ttsChunkPos >= _ttsChunks.length) {
+        if (_ttsContinuous && _ttsIdx + 1 < (state.scenes || []).length) {
+          _ttsIdx++;
+          _playSceneAt(_ttsIdx, true);
+        } else {
+          _ttsPlaying = false;
+          const st = document.getElementById('tts-status-text');
+          if (st) st.textContent = '✅ വായന പൂർത്തിയായി!';
+        }
+        return;
+      }
+      const chunk = _ttsChunks[_ttsChunkPos++];
+      const isMl = /[\u0D00-\u0D7F]/.test(chunk);
+      const langCode = isMl ? 'ml' : 'en';
+      const speed = Number(document.getElementById('tts-speed-select')?.value || 1);
+      _ttsAudio.src = `/api/tts?lang=${langCode}&text=${encodeURIComponent(chunk)}`;
+      _ttsAudio.playbackRate = speed;
+      _ttsAudio.onended = () => _playNextTtsChunk();
+      _ttsAudio.onerror = () => {
+        if ('speechSynthesis' in window) {
+          const u = new SpeechSynthesisUtterance(chunk);
+          u.lang = isMl ? 'ml-IN' : 'en-US';
+          u.rate = speed;
+          u.onend = () => _playNextTtsChunk();
+          u.onerror = () => _playNextTtsChunk();
+          window.speechSynthesis.speak(u);
+        } else {
+          _playNextTtsChunk();
+        }
+      };
+      _ttsAudio.play().catch(() => {
+        if ('speechSynthesis' in window) {
+          const u = new SpeechSynthesisUtterance(chunk);
+          u.lang = isMl ? 'ml-IN' : 'en-US';
+          u.rate = speed;
+          u.onend = () => _playNextTtsChunk();
+          window.speechSynthesis.speak(u);
+        }
+      });
+    }
+
+    function _playSceneAt(idx, continuous = true) {
+      const list = state.scenes || [];
+      if (!list.length) {
+        showToast(state.lang === 'ml' ? 'ആദ്യം സീനുകൾ ജനറേറ്റ് ചെയ്യുക!' : 'Generate scenes first!');
+        return;
+      }
+      _stopTts();
+      _ttsIdx = Math.min(Math.max(0, idx), list.length - 1);
+      _ttsContinuous = continuous;
+      _ttsPlaying = true;
+      _ttsPaused = false;
+      const sc = list[_ttsIdx];
+      const sel = document.getElementById('tts-scene-select');
+      if (sel) sel.value = String(_ttsIdx);
+      const txt = _buildSceneSpeech(sc, _ttsIdx);
+      const nowBox = document.getElementById('tts-now-playing');
+      if (nowBox) {
+        nowBox.classList.remove('hidden');
+        nowBox.textContent = `▶ Scene ${String(_ttsIdx + 1).padStart(2, '0')} / ${list.length}: ${txt || sc.title || ''}`;
+      }
+      const st = document.getElementById('tts-status-text');
+      if (st) st.textContent = `🔊 Scene ${String(_ttsIdx + 1).padStart(2, '0')} വായിക്കുന്നു...`;
+      _ttsChunks = _splitTtsText(txt || sc.title || '');
+      _ttsChunkPos = 0;
+      _playNextTtsChunk();
+    }
+
+    window._playScreenplayFrom = _playSceneAt;
+
+    document.getElementById('tts-play-btn')?.addEventListener('click', () => {
+      const sel = document.getElementById('tts-scene-select');
+      _playSceneAt(Number(sel?.value || 0), true);
+    });
+    document.getElementById('tts-prev-btn')?.addEventListener('click', () => _playSceneAt(Math.max(0, _ttsIdx - 1), _ttsContinuous));
+    document.getElementById('tts-next-btn')?.addEventListener('click', () => _playSceneAt(Math.min((state.scenes || []).length - 1, _ttsIdx + 1), _ttsContinuous));
+    document.getElementById('tts-stop-btn')?.addEventListener('click', _stopTts);
+    document.getElementById('tts-pause-btn')?.addEventListener('click', () => {
+      const pb = document.getElementById('tts-pause-btn');
+      if (!_ttsPlaying) return;
+      if (!_ttsPaused) {
+        _ttsPaused = true;
+        try { _ttsAudio.pause(); } catch (_) {}
+        try { window.speechSynthesis && window.speechSynthesis.pause(); } catch (_) {}
+        if (pb) pb.textContent = '▶ Resume';
+      } else {
+        _ttsPaused = false;
+        if (pb) pb.textContent = '⏸ Pause';
+        _ttsAudio.play().catch(() => { try { window.speechSynthesis && window.speechSynthesis.resume(); } catch (_) {} });
+      }
+    });
+    document.getElementById('tts-speed-select')?.addEventListener('change', (e) => {
+      try { _ttsAudio.playbackRate = Number(e.target.value || 1); } catch (_) {}
+    });
+    document.getElementById('tts-scene-select')?.addEventListener('change', (e) => {
+      _ttsIdx = Number(e.target.value || 0);
+      if (_ttsPlaying) _playSceneAt(_ttsIdx, _ttsContinuous);
+    });
+
+    const _origRenderScenesTts = renderScenes;
+    renderScenes = function() { _origRenderScenesTts(); _syncTtsSelect(); };
+    _syncTtsSelect();
+
     function getStageBadgeClass(stage) {
       switch (stage) {
         case 'Pre-Production': return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
@@ -1387,9 +1595,26 @@
         info.appendChild(title);
         info.appendChild(meta);
         if (scene.dialogue) info.appendChild(dial);
+        if (scene.directorNote) {
+          const dn = document.createElement('p');
+          dn.className = 'text-[11px] text-sky-300/90 mt-0.5';
+          dn.textContent = `🎬 ${scene.directorNote}`;
+          info.appendChild(dn);
+        }
 
         const actions = document.createElement('div');
         actions.className = 'flex flex-wrap items-center gap-2 shrink-0';
+
+        const listenBtn = document.createElement('button');
+        listenBtn.type = 'button';
+        listenBtn.className = 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-semibold cursor-pointer';
+        listenBtn.textContent = '🔊';
+        listenBtn.title = state.lang === 'ml' ? 'ഈ സീൻ കേൾക്കുക' : 'Listen to scene';
+        listenBtn.addEventListener('click', () => {
+          const realIdx = state.scenes.indexOf(scene);
+          if (realIdx >= 0 && window._playScreenplayFrom) window._playScreenplayFrom(realIdx, false);
+        });
+        actions.appendChild(listenBtn);
 
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
