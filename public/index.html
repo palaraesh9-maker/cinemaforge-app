@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CinemaForge Studio v12.8 — 5–7 Min YouTube Film Production</title>
+  <title>CinemaForge Studio v13.0 — 5–7 Min YouTube Film & Web Series Studio</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#f59e0b" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -451,6 +454,12 @@
 
 <!-- TAB 3: PRODUCTION & CLIPS (Includes Step 1 Scene Board) -->
     <section id="tab-production" class="tab-panel mt-6">
+      <div id="clip-qa-checklist" class="mb-3 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-[11px] text-amber-100 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="font-bold text-amber-300">✅ ക്ലിപ്പ് അപ്‌ലോഡ് ചെക്ക്‌ലിസ്റ്റ്:</span>
+        <span>• മുഖം / വേഷം മാറിയിട്ടുണ്ടോ?</span>
+        <span>• സ്ക്രീനിൽ തെറ്റായ അക്ഷരങ്ങൾ ഉണ്ടോ?</span>
+        <span>• സംഭാഷണം വ്യക്തമാണോ?</span>
+      </div>
       <!-- Step 3: A-to-Z Auto-Validator -->
       <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 mb-6 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -636,6 +645,20 @@
               <input id="opt-smooth-flow" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 accent-amber-500" />
               <span>🎞️ Cinema Smooth Flow (Dissolve, Audio Crossfade & Film Grain)</span>
             </label>
+            <div class="w-full flex flex-wrap items-center gap-3 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+                <span>💬 Subtitle Style:</span>
+                <select id="opt-sub-style" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-200 outline-none">
+                  <option value="netflix">Netflix Clean (White)</option>
+                  <option value="hotstar">Hotstar Cinema (Gold)</option>
+                  <option value="short">Shorts Bold Pop</option>
+                </select>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 flex-1 min-w-[220px]">
+                <span>📺 Series Recap (5s):</span>
+                <input id="opt-recap-text" type="text" placeholder="Episode 2+: Previously on..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-100 outline-none" />
+              </label>
+            </div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="render-movie-btn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
@@ -688,10 +711,12 @@
           <button type="button" onclick="copyText(state.ytTitle + '\n\n' + state.projectLogline + '\n\nTags: ' + state.ytTags);showToast('Full YouTube Pack Copied!');" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">📋 Copy Full YouTube Pack</button>
           <button type="button" id="copy-yt-chapters-btn" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">⏱️ Copy YouTube Chapters (00:00)</button>
           <button type="button" id="gen-en-yt-pack-btn" class="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white text-xs font-semibold cursor-pointer">🌍 English Pack &amp; .srt</button>
+          <button type="button" id="gen-thumb-ideas-btn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 text-xs font-semibold cursor-pointer">🖼️ 3 Thumbnail Ideas</button>
         </div>
       </div>
 
 
+        <div id="thumb-ideas-box" class="hidden bg-slate-950 border border-amber-500/40 rounded-xl p-3.5 space-y-2 text-xs mb-3"></div>
         <div id="en-yt-pack-box" class="hidden bg-slate-950 border border-purple-500/40 rounded-xl p-3.5 space-y-2 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold text-purple-300">🌍 English Multi-Language YouTube Pack</span>
@@ -2392,6 +2417,22 @@
     }
 
     document.getElementById('render-movie-btn').addEventListener('click', async () => {
+      // Pre-render missing clips check
+      try {
+        const scenesArr = Array.isArray(state.scenes) ? state.scenes : [];
+        const upArr = Array.isArray(state.uploadedClips) ? state.uploadedClips : [];
+        if (scenesArr.length > 0) {
+          const missingNums = scenesArr
+            .map((s, idx) => String(s.clipNum || s.sceneNum || idx + 1).padStart(2, '0'))
+            .filter((num) => !upArr.some((fn) => String(fn).startsWith(num)));
+          if (missingNums.length > 0) {
+            const proceed = confirm(
+              `⚠️ ${missingNums.length} സീനുകളുടെ ക്ലിപ്പുകൾ അപ്‌ലോഡ് ചെയ്യാൻ വിട്ടുപോയിട്ടുണ്ട്: #${missingNums.slice(0, 12).join(', #')}${missingNums.length > 12 ? '...' : ''}\n\nഎന്നിട്ടും Render തുടങ്ങണോ?`
+            );
+            if (!proceed) return;
+          }
+        }
+      } catch (_) {}
       const box = document.getElementById('render-status-box');
       box.classList.remove('hidden');
       box.innerHTML = '<p class="text-amber-300">Starting free GitHub Actions FFmpeg render...</p>';
@@ -2408,6 +2449,8 @@
             burnCaptions: Boolean(document.getElementById('opt-burn-captions')?.checked),
             filmGrade: Boolean(document.getElementById('opt-film-grade')?.checked),
             smoothFlow: Boolean(document.getElementById('opt-smooth-flow')?.checked ?? true),
+            subtitleStyle: document.getElementById('opt-sub-style')?.value || 'netflix',
+            recapText: (document.getElementById('opt-recap-text')?.value || '').trim(),
             scenes: state.scenes,
             songs: state.songs,
             youtube: { title: state.ytTitle, tags: state.ytTags, thumbnailConcept: state.ytThumb }
@@ -3892,5 +3935,226 @@
       </button>
     </div>
   </div>
+
+  <!-- Floating One-Tap Google Flow Prompt Queue Bar (Mobile Friendly) -->
+  <div id="flow-queue-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[95vw] bg-slate-950/95 backdrop-blur border border-amber-500/40 shadow-2xl rounded-2xl px-3 py-2 flex items-center gap-2 text-xs">
+    <button type="button" onclick="window._fqStep(-1)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">◀</button>
+    <button type="button" id="fq-copy-btn" onclick="window._fqCopyCurrent()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer whitespace-nowrap">📋 Copy Flow #01</button>
+    <button type="button" onclick="window._fqStep(1)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">▶</button>
+    <button type="button" onclick="window._openRetakeModal()" class="px-2.5 py-1 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-200 hover:text-white font-semibold cursor-pointer whitespace-nowrap">🔄 Retake</button>
+    <button type="button" onclick="window._openSeriesBibleModal()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-slate-950 font-semibold cursor-pointer whitespace-nowrap">📖 Bible</button>
+  </div>
+
+  <!-- Single-Scene Retake Modal -->
+  <div id="retake-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 text-xs text-slate-100">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-fuchsia-300">🔄 Single Scene Swap / Retake</h3>
+        <button type="button" onclick="document.getElementById('retake-modal').classList.add('hidden')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer">✖</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="space-y-1">
+          <span class="text-slate-400">Scene #</span>
+          <select id="retake-scene-idx" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-slate-100 outline-none"></select>
+        </label>
+        <label class="space-y-1">
+          <span class="text-slate-400">Mood / Style</span>
+          <select id="retake-mood" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-slate-100 outline-none">
+            <option value="mass">🔥 Mass Punch</option>
+            <option value="emotional">💔 Emotional</option>
+            <option value="suspense">🕵️ Suspense</option>
+            <option value="intense">⚡ Intense Climax</option>
+            <option value="funny">😂 Crisp Humor</option>
+            <option value="realistic">🎬 Realistic</option>
+          </select>
+        </label>
+      </div>
+      <button type="button" id="retake-run-btn" onclick="window._runSceneRetake()" class="w-full py-2.5 rounded-lg bg-fuchsia-500 hover:bg-fuchsia-400 text-white font-bold cursor-pointer">✨ ഈ സീൻ മാത്രം മാറ്റി എഴുതുക</button>
+      <p class="text-[11px] text-slate-400">മറ്റു സീനുകളും ക്ലിപ്പ് നമ്പറുകളും മാറില്ല; തുടർച്ച നിലനിർത്തി തിരഞ്ഞെടുത്ത സീൻ മാത്രം പുതുക്കും.</p>
+    </div>
+  </div>
+
+  <!-- Web Series Bible Modal -->
+  <div id="bible-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 text-xs text-slate-100">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-sky-300">📖 Series Bible &amp; Continuity Notes</h3>
+        <button type="button" onclick="document.getElementById('bible-modal').classList.add('hidden')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer">✖</button>
+      </div>
+      <label class="block space-y-1">
+        <span class="text-slate-400">Story Continuity / Costumes / Secrets (saved across episodes)</span>
+        <textarea id="bible-notes-input" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-100 outline-none" placeholder="ഉദാ: ആദർശ് - നീല ജീൻസ് ജാക്കറ്റ്, പ്രധാന രഹസ്യം: ഡയറിയിലെ കോഡ്..."></textarea>
+      </label>
+      <label class="block space-y-1">
+        <span class="text-slate-400">Previous Episode Cliffhanger</span>
+        <textarea id="bible-cliff-input" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-100 outline-none" placeholder="കഴിഞ്ഞ എപ്പിസോഡ് എവിടെയാണ് അവസാനിച്ചത്..."></textarea>
+      </label>
+      <button type="button" onclick="window._saveSeriesBible()" class="w-full py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer">💾 Save Series Bible</button>
+    </div>
+  </div>
+
+  <script>
+    // ---- CinemaForge Studio v13.0 Enhancements ----
+    (function () {
+      // Register PWA Service Worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+
+      let fqIdx = 0;
+      function syncFqLabel() {
+        const btn = document.getElementById('fq-copy-btn');
+        if (!btn) return;
+        const arr = (typeof state === 'object' && Array.isArray(state.scenes)) ? state.scenes : [];
+        if (arr.length === 0) {
+          btn.textContent = '📋 Flow Queue (0)';
+          return;
+        }
+        if (fqIdx >= arr.length) fqIdx = 0;
+        if (fqIdx < 0) fqIdx = arr.length - 1;
+        const sc = arr[fqIdx] || {};
+        const num = String(sc.clipNum || sc.sceneNum || fqIdx + 1).padStart(2, '0');
+        btn.textContent = `📋 Copy Flow #${num}/${arr.length}`;
+      }
+      window._fqStep = function (d) {
+        const arr = (typeof state === 'object' && Array.isArray(state.scenes)) ? state.scenes : [];
+        if (!arr.length) return;
+        fqIdx = (fqIdx + d + arr.length) % arr.length;
+        syncFqLabel();
+      };
+      window._fqCopyCurrent = async function () {
+        const arr = (typeof state === 'object' && Array.isArray(state.scenes)) ? state.scenes : [];
+        if (!arr.length) {
+          if (typeof showToast === 'function') showToast('ആദ്യം തിരക്കഥ തയ്യാറാക്കുക');
+          return;
+        }
+        const sc = arr[fqIdx] || {};
+        const txt = sc.videoPrompt || sc.prompt || sc.action || '';
+        const num = String(sc.clipNum || sc.sceneNum || fqIdx + 1).padStart(2, '0');
+        try {
+          await navigator.clipboard.writeText(txt);
+          if (typeof showToast === 'function') showToast(`✅ Flow Prompt #${num} copied!`);
+          fqIdx = (fqIdx + 1) % arr.length;
+          syncFqLabel();
+        } catch (_) {
+          if (typeof showToast === 'function') showToast('Copy failed — please allow clipboard.');
+        }
+      };
+      setInterval(syncFqLabel, 2500);
+
+      // Single-Scene Retake
+      window._openRetakeModal = function () {
+        const arr = (typeof state === 'object' && Array.isArray(state.scenes)) ? state.scenes : [];
+        if (!arr.length) {
+          if (typeof showToast === 'function') showToast('ആദ്യം തിരക്കഥ തയ്യാറാക്കുക');
+          return;
+        }
+        const sel = document.getElementById('retake-scene-idx');
+        sel.innerHTML = arr.map((s, i) => {
+          const num = String(s.clipNum || s.sceneNum || i + 1).padStart(2, '0');
+          return `<option value="${i}">#${num} — ${(s.title || 'Scene').slice(0, 26)}</option>`;
+        }).join('');
+        sel.value = String(Math.min(fqIdx, arr.length - 1));
+        document.getElementById('retake-modal').classList.remove('hidden');
+      };
+      window._runSceneRetake = async function () {
+        const idx = parseInt(document.getElementById('retake-scene-idx').value, 10) || 0;
+        const mood = document.getElementById('retake-mood').value || 'mass';
+        const btn = document.getElementById('retake-run-btn');
+        btn.disabled = true;
+        btn.textContent = '⏳ റീ-റൈറ്റ് ചെയ്യുന്നു...';
+        try {
+          const arr = state.scenes || [];
+          const res = await fetch('/api/retake-scene', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              scene: arr[idx],
+              prevScene: idx > 0 ? arr[idx - 1] : null,
+              nextScene: idx + 1 < arr.length ? arr[idx + 1] : null,
+              mood,
+              projectTitle: state.projectTitle || '',
+              projectGenre: state.projectGenre || '',
+              continuityBible: state.continuityBible || {},
+              language: state.lang || 'ml'
+            })
+          });
+          const data = (typeof safeJson === 'function') ? await safeJson(res) : await res.json();
+          if (!res.ok || !data.scene) throw new Error(data.error || 'Retake failed');
+          state.scenes[idx] = { ...arr[idx], ...data.scene, clipNum: arr[idx].clipNum, sceneNum: arr[idx].sceneNum };
+          if (typeof saveState === 'function') saveState();
+          if (typeof renderAll === 'function') renderAll();
+          document.getElementById('retake-modal').classList.add('hidden');
+          if (typeof showToast === 'function') showToast(`✅ Scene #${String(arr[idx].clipNum || idx + 1).padStart(2, '0')} പുതുക്കി!`);
+        } catch (err) {
+          if (typeof showToast === 'function') showToast('❌ ' + (err.message || 'Retake failed'));
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✨ ഈ സീൻ മാത്രം മാറ്റി എഴുതുക';
+        }
+      };
+
+      // Series Bible Modal
+      window._openSeriesBibleModal = function () {
+        const b = (state && state.continuityBible) || {};
+        document.getElementById('bible-notes-input').value = b.notes || '';
+        document.getElementById('bible-cliff-input').value = state.previousCliffhanger || b.previousCliffhanger || '';
+        document.getElementById('bible-modal').classList.remove('hidden');
+      };
+      window._saveSeriesBible = function () {
+        if (!state.continuityBible) state.continuityBible = {};
+        state.continuityBible.notes = document.getElementById('bible-notes-input').value.trim();
+        state.previousCliffhanger = document.getElementById('bible-cliff-input').value.trim();
+        state.continuityBible.previousCliffhanger = state.previousCliffhanger;
+        if (typeof saveState === 'function') saveState();
+        document.getElementById('bible-modal').classList.add('hidden');
+        if (typeof showToast === 'function') showToast('💾 Series Bible സേവ് ചെയ്തു!');
+      };
+
+      // AI 3 Thumbnail Ideas button handler
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('#gen-thumb-ideas-btn');
+        if (!btn) return;
+        const box = document.getElementById('thumb-ideas-box');
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating...';
+        box.classList.remove('hidden');
+        box.innerHTML = '<p class="text-amber-200">3 High-CTR തംബ്നെയിൽ ഐഡിയകൾ തയ്യാറാക്കുന്നു...</p>';
+        try {
+          const res = await fetch('/api/thumbnail-ideas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              projectTitle: state.projectTitle || '',
+              projectGenre: state.projectGenre || '',
+              logline: state.logline || '',
+              scenes: state.scenes || [],
+              language: state.lang || 'ml'
+            })
+          });
+          const data = (typeof safeJson === 'function') ? await safeJson(res) : await res.json();
+          if (!res.ok || !Array.isArray(data.ideas)) throw new Error(data.error || 'Failed');
+          box.innerHTML = '<div class="font-bold text-amber-300 mb-1">🖼️ 3 High-CTR Thumbnail Ideas</div>' +
+            data.ideas.map((it) => `
+              <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-amber-200">${it.angle || 'Concept'}: "${it.titleText || ''}"</span>
+                  <button type="button" onclick="navigator.clipboard.writeText(${JSON.stringify(it.imagePrompt || '')}); if(typeof showToast==='function') showToast('Prompt copied!');" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 text-[10px] font-semibold cursor-pointer">Copy Prompt</button>
+                </div>
+                <p class="text-slate-300 text-[11px]">${it.visualHook || ''}</p>
+                <p class="text-slate-500 text-[10px] break-words">${it.imagePrompt || ''}</p>
+              </div>
+            `).join('');
+        } catch (err) {
+          box.innerHTML = `<p class="text-rose-300">❌ ${err.message || 'Thumbnail ideas failed'}</p>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🖼️ 3 Thumbnail Ideas';
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

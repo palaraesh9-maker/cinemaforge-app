@@ -5,5 +5,13 @@
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#f59e0b",
-  "description": "5-7 Min YouTube Cinema Production Studio in Malayalam & English"
+  "description": "5-7 Min YouTube Cinema & Web Series Production Studio in Malayalam & English",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
