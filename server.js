@@ -640,15 +640,15 @@ app.post('/api/render-movie', async (req, res) => {
     const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/render_job.json`;
     const headers = { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'CinemaForge-App' };
     let sha;
-    const existing = await fetch(fileUrl, { headers });
+    const existing = await ghFetchRetry(fileUrl, { headers });
     if (existing.ok) sha = (await existing.json()).sha;
-    const putRes = await fetch(fileUrl, {
+    const putRes = await ghFetchRetry(fileUrl, {
       method: 'PUT',
       headers,
       body: JSON.stringify({ message: 'Update render_job.json', content: jobContent, sha })
     });
     if (!putRes.ok) return res.status(502).json({ error: (await putRes.json()).message || 'Failed to save render_job.json' });
-    const dispRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/render_movie.yml/dispatches`, {
+    const dispRes = await ghFetchRetry(`https://api.github.com/repos/${ghRepo}/actions/workflows/render_movie.yml/dispatches`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ ref: 'main', inputs: { job_id: String(Date.now()) } })
@@ -850,7 +850,44 @@ app.get('/api/youtube/status', (req, res) => {
   res.json({ connected });
 });
 
-let ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+const YT_STATE_FILE = path.join(__dirname, 'yt_upload_state.json');
+function loadYtUploadState() {
+  try {
+    if (fs.existsSync(YT_STATE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(YT_STATE_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.status === 'uploading') {
+          parsed.status = 'error';
+          parsed.error = 'Server restarted during upload. Please tap Upload again.';
+        }
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+}
+let ytUploadState = loadYtUploadState();
+function saveYtUploadState() {
+  try { fs.writeFileSync(YT_STATE_FILE, JSON.stringify(ytUploadState), 'utf8'); } catch (_) {}
+}
+async function ghFetchRetry(url, options = {}, retries = 3) {
+  let lastErr;
+  for (let i = 0; i < retries; i++) {
+    try {
+      const r = await fetch(url, options);
+      if (r.status === 429 || (r.status >= 500 && r.status < 600)) {
+        lastErr = new Error(`GitHub HTTP ${r.status}`);
+        await new Promise((res) => setTimeout(res, 700 * (i + 1)));
+        continue;
+      }
+      return r;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((res) => setTimeout(res, 700 * (i + 1)));
+    }
+  }
+  throw lastErr || new Error('GitHub request failed');
+}
     if (typeof clipPreviewCache !== 'undefined') clipPreviewCache.clear();
 
 async function cleanupGitHubProject(deleteReleases = false) {
@@ -928,11 +965,106 @@ async function cleanupGitHubProject(deleteReleases = false) {
   return { deletedCount };
 }
 
+// ---- Individual Scene Swap / Retake (keeps clipNum & continuity) ----
+app.post('/api/retake-scene', async (req, res) => {
+  try {
+    const {
+      scene = {},
+      prevScene = null,
+      nextScene = null,
+      mood = 'mass',
+      projectTitle = '',
+      projectGenre = '',
+      continuityBible = {},
+      language = 'ml'
+    } = req.body || {};
+    const moodGuides = {
+      mass: 'Goosebumps mass-class theatrical confrontation with razor-sharp subtext, commanding stillness, and unforgettable punchline.',
+      emotional: 'Deeply moving human intimacy, trembling unspoken emotion, poetic silence, and heartfelt dialogue.',
+      suspense: 'Taut slow-burn thriller tension, piercing glances, hidden clue framing, and breath-holding ending beat.',
+      funny: 'Crisp situational Kerala/everyday humor, deadpan timing, and natural witty banter — no forced slapstick.',
+      intense: 'High-stakes dramatic climax energy, escalating power reversal, and bold cinematic framing.',
+      realistic: 'Grounded, natural slice-of-life realism with lived-in spoken dialogue and understated acting.'
+    };
+    const charSummary = (continuityBible?.characters || [])
+      .map((c) => `${c.name}: ${c.appearance || ''}`).join('; ');
+    const prompt = `Rewrite ONLY this single 7.9-second movie scene (#${scene.clipNum || scene.sceneNum || '01'}) for "${projectTitle}" (Genre: ${projectGenre}).
+Requested Retake Mood: ${mood} — ${moodGuides[mood] || moodGuides.mass}
+Characters Continuity: ${charSummary || 'Keep exact same characters and costumes.'}
+Previous Scene Summary: ${prevScene ? (prevScene.action || prevScene.dialogue || prevScene.title) : 'Opening scene'}
+Current Scene Title: ${scene.title || ''}
+Current Dialogue: ${scene.dialogue || ''}
+Current Action: ${scene.action || ''}
+Next Scene Summary: ${nextScene ? (nextScene.action || nextScene.dialogue || nextScene.title) : 'Ending scene'}
+
+STRICT RULES:
+- Language for dialogue/title: ${language === 'ml' ? 'PURE natural spoken Malayalam (സംസാരഭാഷ, Unicode script ONLY, NO Manglish)' : 'Natural spoken English'}.
+- Keep clip duration pacing at 7.9s (13-18 words single speaker OR 15-20 words two speakers).
+- videoPrompt MUST be vivid English ending with: "strictly NO on-screen text, subtitles, logos, watermarks, floating or hallucinated objects."
+- Return STRICT JSON ONLY:
+{
+  "title": "...",
+  "directorNote": "...",
+  "location": "...",
+  "dialogue": "...",
+  "action": "...",
+  "videoPrompt": "...",
+  "imagePrompt": "..."
+}`;
+    const raw = await callAI(prompt, 1200);
+    const parsed = extractJson(raw);
+    if (!parsed || !parsed.dialogue) {
+      return res.status(502).json({ error: 'Could not parse retaken scene JSON. Please try again.' });
+    }
+    res.json({ ok: true, scene: parsed });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---- AI High-CTR Thumbnail Ideas & Image Prompt Pack ----
+app.post('/api/thumbnail-ideas', async (req, res) => {
+  try {
+    const {
+      projectTitle = '',
+      projectGenre = '',
+      logline = '',
+      scenes = [],
+      language = 'ml'
+    } = req.body || {};
+    const beats = (scenes || []).slice(0, 12).map((s, i) => `${i + 1}. ${s.title || ''}: ${(s.dialogue || s.action || '').slice(0, 80)}`).join('\n');
+    const prompt = `Create 3 high-CTR YouTube cinema thumbnail concepts for "${projectTitle}" (Genre: ${projectGenre}).
+Logline: ${logline}
+Story Beats:
+${beats}
+
+Return STRICT JSON ONLY with 3 distinct angles: "Suspense", "Emotional", and "Mass".
+- "titleText" must be 2-4 punchy ${language === 'ml' ? 'Malayalam Unicode' : 'English'} words ONLY (great for bold YouTube thumbnail text).
+- "visualHook" explains the facial expression & composition in ${language === 'ml' ? 'Malayalam' : 'English'}.
+- "imagePrompt" is a detailed English 16:9 photorealistic cinematic image prompt with negative space on one side for title text, NO baked text inside the generated image.
+{
+  "ideas": [
+    { "angle": "Suspense", "titleText": "...", "visualHook": "...", "imagePrompt": "..." },
+    { "angle": "Emotional", "titleText": "...", "visualHook": "...", "imagePrompt": "..." },
+    { "angle": "Mass", "titleText": "...", "visualHook": "...", "imagePrompt": "..." }
+  ]
+}`;
+    const raw = await callAI(prompt, 1200);
+    const parsed = extractJson(raw);
+    if (!parsed || !Array.isArray(parsed.ideas)) {
+      return res.status(502).json({ error: 'Could not generate thumbnail ideas. Try again.' });
+    }
+    res.json({ ok: true, ideas: parsed.ideas.slice(0, 3) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/cleanup-project', async (req, res) => {
   try {
     const deleteReleases = Boolean(req.body?.deleteReleases ?? true);
     const out = await cleanupGitHubProject(deleteReleases);
-    ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null };
+    ytUploadState = { status: 'idle', progress: 0, uploadedMB: 0, totalMB: 0, error: null, result: null }; saveYtUploadState();
     res.json({ ok: true, ...out });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -940,26 +1072,63 @@ app.post('/api/cleanup-project', async (req, res) => {
 });
 
 
-// ---- Screenplay Audio Table-Read TTS Proxy (Malayalam & English MP3) ----
+// ---- Screenplay Audio Table-Read TTS Proxy (Chunked Malayalam & English MP3, no truncation) ----
+function splitTtsChunks(text, maxLen = 175) {
+  const clean = String(text || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+  const parts = clean.match(/[^.!?।]+[.!?।]*/g) || [clean];
+  const chunks = [];
+  let cur = '';
+  for (const part of parts) {
+    const p = part.trim();
+    if (!p) continue;
+    if ((cur + ' ' + p).trim().length <= maxLen) {
+      cur = (cur + ' ' + p).trim();
+    } else {
+      if (cur) chunks.push(cur);
+      if (p.length <= maxLen) {
+        cur = p;
+      } else {
+        const words = p.split(' ');
+        cur = '';
+        for (const w of words) {
+          if ((cur + ' ' + w).trim().length <= maxLen) {
+            cur = (cur + ' ' + w).trim();
+          } else {
+            if (cur) chunks.push(cur);
+            cur = w.slice(0, maxLen);
+          }
+        }
+      }
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.slice(0, 8);
+}
+
 app.get('/api/tts', async (req, res) => {
   const raw = String(req.query.text || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const lang = /^[a-z]{2}(-[A-Z]{2})?$/.test(String(req.query.lang || '')) ? String(req.query.lang) : 'ml';
   if (!raw) return res.status(400).json({ error: 'Missing text' });
-  const text = raw.slice(0, 190);
+  const chunks = splitTtsChunks(raw, 175);
   try {
-    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(lang)}&client=tw-ob&q=${encodeURIComponent(text)}`;
-    const r = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-        'Referer': 'https://translate.google.com/'
-      },
-      signal: AbortSignal.timeout(12000)
-    });
-    if (!r.ok) return res.status(502).json({ error: 'TTS upstream failed' });
-    const buf = Buffer.from(await r.arrayBuffer());
+    const bufs = [];
+    for (const chunk of chunks) {
+      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(lang)}&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+      const r = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          'Referer': 'https://translate.google.com/'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!r.ok) return res.status(502).json({ error: 'TTS upstream failed' });
+      bufs.push(Buffer.from(await r.arrayBuffer()));
+    }
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.send(buf);
+    res.send(Buffer.concat(bufs));
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
@@ -1144,9 +1313,9 @@ app.post('/api/upload-assets', upload.fields([{ name: 'clips', maxCount: 100 }, 
   async function pushFile(repoPath, buffer) {
     const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/${repoPath}`;
     let sha;
-    const existing = await fetch(fileUrl, { headers });
+    const existing = await ghFetchRetry(fileUrl, { headers });
     if (existing.ok) sha = (await existing.json()).sha;
-    const putRes = await fetch(fileUrl, {
+    const putRes = await ghFetchRetry(fileUrl, {
       method: 'PUT',
       headers,
       body: JSON.stringify({
@@ -1210,9 +1379,9 @@ app.post('/api/upload-ref-image', upload.single('image'), async (req, res) => {
   try {
     const fileUrl = `https://api.github.com/repos/${ghRepo}/contents/ref_images/${rawName}`;
     let sha;
-    const existing = await fetch(fileUrl, { headers });
+    const existing = await ghFetchRetry(fileUrl, { headers });
     if (existing.ok) sha = (await existing.json()).sha;
-    const putRes = await fetch(fileUrl, {
+    const putRes = await ghFetchRetry(fileUrl, {
       method: 'PUT',
       headers,
       body: JSON.stringify({ message: `Upload ref image ${rawName}`, content: req.file.buffer.toString('base64'), ...(sha ? { sha } : {}) })
