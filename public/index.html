@@ -3898,11 +3898,12 @@
     // ---- Manual Fresh Start (Cleanup GitHub + Reset Local Movie State, preserving lang & YouTube OAuth) ----
     window._freshStartMovie = async function () {
       const ok = confirm(
-        'പഴയ സിനിമയുടെ GitHub ക്ലിപ്പുകളും, ref ചിത്രങ്ങളും, song/bgm ഓഡിയോകളും, പഴയ 4K Releases-ഉം നീക്കം ചെയ്ത് പുതിയ സിനിമയ്ക്കായി ആപ്പ് ഫ്രഷ് ആയി തുടങ്ങണോ?\n\n(YouTube കണക്ഷനും ഭാഷയും സേവ് ചെയ്ത് വെച്ചിട്ടുള്ള Draft Slot-കളും സുരക്ഷിതമായിരിക്കും.)'
+        'പഴയ സിനിമയുടെ GitHub ക്ലിപ്പുകളും, ref ചിത്രങ്ങളും, song/bgm ഓഡിയോകളും, പഴയ 4K Releases-ഉം നീക്കം ചെയ്ത് ആപ്പ് പൂർണ്ണമായും ഫ്രഷ് ആയി (ശൂന്യമായി) തുടങ്ങണോ?\n\n(YouTube കണക്ഷനും ഭാഷയും Draft Slot-കളും സുരക്ഷിതമായിരിക്കും.)'
       );
       if (!ok) return;
       const btns = document.querySelectorAll('#fresh-start-btn, button[onclick*="window._freshStartMovie()"]');
       btns.forEach((b) => { b.disabled = true; b.style.opacity = '0.6'; });
+      let ghMsg = '';
       try {
         showToast('🧹 പഴയ ഫയലുകൾ നീക്കം ചെയ്യുന്നു...');
         const res = await fetch('/api/cleanup-project', {
@@ -3911,18 +3912,40 @@
           body: JSON.stringify({ deleteReleases: true })
         });
         const data = (typeof safeJson === 'function') ? await safeJson(res) : await res.json();
-        if (!res.ok || data.error) throw new Error(data.error || 'Cleanup failed');
-        const prevLang = (typeof state === 'object' && state && state.lang) ? state.lang : 'ml';
-        localStorage.removeItem(STORAGE_KEY);
-        if (typeof state === 'object' && state) {
-          state.lang = prevLang;
+        if (!res.ok || data.error) {
+          ghMsg = ` (GitHub warning: ${data.error || res.status})`;
+        } else {
+          ghMsg = ` (GitHub-ൽ നിന്ന് ${data.deletedCount ?? 0} ഫയലുകൾ നീക്കി)`;
         }
-        showToast(`✅ Fresh Start പൂർത്തിയായി! (${data.deletedCount ?? 0} ഫയലുകൾ നീക്കി)`);
-        setTimeout(() => window.location.reload(), 900);
       } catch (err) {
-        showToast('❌ ക്ലീനപ്പ് പിശക്: ' + (err.message || 'Unknown error'));
-        btns.forEach((b) => { b.disabled = false; b.style.opacity = ''; });
+        ghMsg = ` (GitHub skipped: ${err.message || 'network'})`;
       }
+      // ALWAYS clear local movie state so the old movie disappears immediately!
+      const prevLang = (typeof state === 'object' && state && state.lang) ? state.lang : 'ml';
+      const blankState = {
+        lang: prevLang,
+        activeTab: 'development',
+        filter: 'All',
+        projectTitle: '',
+        projectGenre: '',
+        projectLogline: '',
+        ytTitle: '',
+        ytTags: '',
+        ytThumb: '',
+        previousCliffhanger: '',
+        crew: [],
+        songs: [],
+        scenes: [],
+        uploadedClips: [],
+        continuityBible: { characters: [], locations: [], props: [], notes: '', previousCliffhanger: '' }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(blankState));
+      } catch (_) {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      showToast('✅ Fresh Start പൂർത്തിയായി!' + ghMsg);
+      setTimeout(() => window.location.reload(), 700);
     };
   </script>
   <div id="done-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
@@ -3937,12 +3960,12 @@
   </div>
 
   <!-- Floating One-Tap Google Flow Prompt Queue Bar (Mobile Friendly) -->
-  <div id="flow-queue-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-[95vw] bg-slate-950/95 backdrop-blur border border-amber-500/40 shadow-2xl rounded-2xl px-3 py-2 flex items-center gap-2 text-xs">
-    <button type="button" onclick="window._fqStep(-1)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">◀</button>
-    <button type="button" id="fq-copy-btn" onclick="window._fqCopyCurrent()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer whitespace-nowrap">📋 Copy Flow #01</button>
-    <button type="button" onclick="window._fqStep(1)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">▶</button>
-    <button type="button" onclick="window._openRetakeModal()" class="px-2.5 py-1 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-200 hover:text-white font-semibold cursor-pointer whitespace-nowrap">🔄 Retake</button>
-    <button type="button" onclick="window._openSeriesBibleModal()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-slate-950 font-semibold cursor-pointer whitespace-nowrap">📖 Bible</button>
+  <div id="flow-queue-bar" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-40 w-[96vw] max-w-[460px] bg-slate-950/95 backdrop-blur border border-amber-500/40 shadow-2xl rounded-2xl px-2 py-1.5 flex items-center justify-between gap-1 text-[11px]">
+    <button type="button" onclick="window._fqStep(-1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer shrink-0">◀</button>
+    <button type="button" id="fq-copy-btn" onclick="window._fqCopyCurrent()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer whitespace-nowrap truncate">📋 Flow #01</button>
+    <button type="button" onclick="window._fqStep(1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer shrink-0">▶</button>
+    <button type="button" onclick="window._openRetakeModal()" class="px-2 py-1.5 rounded-lg bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-200 hover:text-white font-semibold cursor-pointer whitespace-nowrap shrink-0">🔄 Retake</button>
+    <button type="button" onclick="window._openSeriesBibleModal()" class="px-2 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-slate-950 font-semibold cursor-pointer whitespace-nowrap shrink-0">📖 Bible</button>
   </div>
 
   <!-- Single-Scene Retake Modal -->
@@ -4016,7 +4039,7 @@
         if (fqIdx < 0) fqIdx = arr.length - 1;
         const sc = arr[fqIdx] || {};
         const num = String(sc.clipNum || sc.sceneNum || fqIdx + 1).padStart(2, '0');
-        btn.textContent = `📋 Copy Flow #${num}/${arr.length}`;
+        btn.textContent = `📋 #${num}/${arr.length}`;
       }
       window._fqStep = function (d) {
         const arr = (typeof state === 'object' && Array.isArray(state.scenes)) ? state.scenes : [];
