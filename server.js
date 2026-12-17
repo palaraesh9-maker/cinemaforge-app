@@ -518,9 +518,64 @@ Rules:
 2. Pace spoken dialogue to fill ~7.5-7.9 seconds cleanly at an unhurried natural speed. If 2 characters are in frame and 1 speaks, have the other listen attentively with subtle facial reactions and closed lips. If 2 speak in turn in the same frame, format as 2 lines totaling 15-20 combined words with clear turn order (0-3.9s first speaker, 4.0-7.9s reply).
 3. Dialogue language: ${langRule}.
 Return ONLY valid JSON:
-{"imagePrompt":"string","videoPrompt":"string","dialogue":"string","sfx":"string","bgmCue":"string","negativePrompt":"string"}`;
+{"imagePrompt":"string","videoPrompt":"string","dialogue":"string","directorNote":"string","sfx":"string","bgmCue":"string","negativePrompt":"string"}`;
     const polished = await callAI(prompt, language);
     res.json(polished);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+app.post('/api/translate-youtube-pack', async (req, res) => {
+  try {
+    const { title = '', logline = '', tags = '', scenes = [] } = req.body || {};
+    const sceneLines = (scenes || []).slice(0, 60).map((sc, i) => ({
+      n: i + 1,
+      dur: Number(sc.duration || 8),
+      d: String(sc.dialogue || '').replace(/[\r\n]+/g, ' ').trim()
+    }));
+    const prompt = `Translate this Malayalam YouTube movie SEO pack and scene dialogues into natural, high-CTR cinematic English for YouTube's Multi-Language (Title, Description & Subtitles) tab.
+TITLE: ${title}
+LOGLINE: ${logline}
+TAGS: ${tags}
+SCENE DIALOGUES: ${JSON.stringify(sceneLines.filter((x) => x.d && !/none\s*\(/i.test(x.d)))}
+
+Return ONLY valid JSON:
+{
+  "enTitle": "string (max 95 chars, high-CTR English movie title)",
+  "enDescription": "string (engaging 2-3 sentence English synopsis with subtle call-to-action)",
+  "enTags": "string (comma-separated English YouTube tags)",
+  "lines": [{"n": 1, "en": "short natural English subtitle line"}]
+}`;
+    const aiOut = await callAI(prompt, 'en');
+    const enMap = {};
+    for (const ln of (aiOut.lines || [])) enMap[Number(ln.n)] = String(ln.en || '').trim();
+    const fmt = (sec) => {
+      const ms = Math.round((sec - Math.floor(sec)) * 1000);
+      const t = Math.floor(sec);
+      const hh = String(Math.floor(t / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((t % 3600) / 60)).padStart(2, '0');
+      const ss = String(t % 60).padStart(2, '0');
+      return `${hh}:${mm}:${ss},${String(ms).padStart(3, '0')}`;
+    };
+    let cursor = 0;
+    let srtIdx = 1;
+    const srtParts = [];
+    for (let i = 0; i < sceneLines.length; i++) {
+      const sl = sceneLines[i];
+      const enText = enMap[sl.n];
+      if (enText && i > 0 && i < sceneLines.length - 1) {
+        srtParts.push(`${srtIdx++}\n${fmt(cursor + 0.3)} --> ${fmt(cursor + Math.max(1.5, sl.dur - 0.3))}\n${enText}`);
+      }
+      cursor += sl.dur;
+    }
+    res.json({
+      enTitle: aiOut.enTitle || title,
+      enDescription: aiOut.enDescription || logline,
+      enTags: aiOut.enTags || tags,
+      enSrt: srtParts.join('\n\n') + (srtParts.length ? '\n' : '')
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
