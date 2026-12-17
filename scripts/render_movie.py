@@ -727,7 +727,7 @@ def pick_cinema_transition(item_a, item_b, is_first_boundary=False, is_last_boun
     jump_kw = ('new day', 'next day', 'later', 'night', 'morning', 'evening', 'court', 'act ', 'flashback', 'meanwhile', 'hours', 'days', 'years')
     if (loc_a and loc_b and loc_a != loc_b) or any(k in title_b for k in jump_kw):
         return ('fade', 0.42)
-    return ('fade', 0.16)
+    return ('fade', 0.22)
 
 active_items = []
 for idx, sc in enumerate(scenes):
@@ -786,7 +786,7 @@ def xfade_merge_batch(batch_items, out_path):
         nxt_v = f"vx{i}"
         nxt_a = f"ax{i}"
         fc.append(f"[{cur_v}][v{i}]xfade=transition={ttype}:duration={tdur}:offset={offset}[{nxt_v}]")
-        fc.append(f"[{cur_a}][a{i}]acrossfade=d={tdur}:c1=tri:c2=tri[{nxt_a}]")
+        fc.append(f"[{cur_a}][a{i}]acrossfade=d={tdur}:c1=qsin:c2=qsin[{nxt_a}]")
         cur_v = nxt_v
         cur_a = nxt_a
         cur_dur = cur_dur + batch_items[i]['dur'] - tdur
