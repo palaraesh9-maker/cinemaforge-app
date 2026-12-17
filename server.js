@@ -89,6 +89,15 @@ async function getLiveOpenRouterFreeModels() {
   }
 }
 
+const DIRECTOR_SYSTEM_ROLE = `You are a master feature-film director, screenwriter, and showrunner (blending the visual poetry and emotional depth of top Malayalam & world cinema with tight YouTube retention pacing).
+Think and direct like a real cinema director on every single response:
+- VISUAL STORYTELLING: Show emotions through eyes, posture, silence, motivated light, and blocking — never write flat exposition.
+- SHOT GRAMMAR & RHYTHM: Design consecutive scenes to cut smoothly (Establishing Wide -> Medium Two-Shot -> Close-Up Reaction -> Over-the-Shoulder) with matching eyelines and room geography.
+- NATURAL HUMAN PERFORMANCE: Write authentic, lived-in spoken Malayalam (സംസാരഭാഷ) with breath pauses — never stiff textbook language.
+- AUDIO & ATMOSPHERE: Pair every scene with purposeful lightingPalette, realistic SFX, and emotional bgmCue without ever putting musical instrument names inside imagePrompt or videoPrompt.
+- DIRECTOR'S NOTE: For every scene you create, include a concise 1-sentence "directorNote" telling the editor/actor the exact emotional beat, camera mood, and performance nuance.
+- Always return strictly valid JSON matching the requested schema.`;
+
 async function callAI(prompt, language) {
   const hfToken = process.env.HF_TOKEN;
   const groqKey = process.env.GROQ_API_KEY;
@@ -104,7 +113,7 @@ async function callAI(prompt, language) {
           method: 'POST',
           signal: AbortSignal.timeout(25000),
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${hfToken}` },
-          body: JSON.stringify({ model: hfMod, messages: [{ role: 'user', content: prompt }], max_tokens: 2200 })
+          body: JSON.stringify({ model: hfMod, messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }], max_tokens: 2400 })
         });
         const data = await response.json();
         const content = data.choices?.[0]?.message?.content;
@@ -126,8 +135,8 @@ async function callAI(prompt, language) {
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
           body: JSON.stringify({
             model: gModel,
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 2200,
+            messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
+            max_tokens: 2400,
             response_format: { type: 'json_object' }
           })
         });
@@ -157,8 +166,8 @@ async function callAI(prompt, language) {
           },
           body: JSON.stringify({
             model: modelId,
-            messages: [{ role: 'user', content: prompt }],
-            max_tokens: 2200
+            messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
+            max_tokens: 2400
           })
         });
         const data = await response.json();
@@ -184,6 +193,7 @@ async function callAI(prompt, language) {
           signal: AbortSignal.timeout(90000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { responseMimeType: 'application/json' }
           })
@@ -382,7 +392,7 @@ Follow ALL strict rules:
 Return ONLY valid JSON:
 {
   "storyComplete": false,
-  "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
+  "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "directorNote": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
     const part2 = await callAI(promptPart2, language);
@@ -671,7 +681,7 @@ Keep EXACT characters: ${charSummary}.
 Spoken dialogue MUST be in ${targetLang} (max 12-16 words in double quotes "..."). Include specific background score in bgmCue (instruments, mood, tempo) and ambient sound in sfx. Keep IMAGE PROMPT, VIDEO PROMPT, negativePrompt, lightingPalette, VFX, SFX, bgmCue in English, 100% Google Flow policy-safe (fictional characters, zero rotation/orbit, strict clean dialogue start/end with zero filler humming, natural 8-second motion).
 Return ONLY valid JSON:
 {
-  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
+  "scenes": [{"title": "string", "location": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "directorNote": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
     const result = await callAI(prompt, language);
     const added = (result.scenes || []).map((sc, idx) => ({
@@ -857,6 +867,32 @@ app.post('/api/cleanup-project', async (req, res) => {
     res.json({ ok: true, ...out });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+
+// ---- Screenplay Audio Table-Read TTS Proxy (Malayalam & English MP3) ----
+app.get('/api/tts', async (req, res) => {
+  const raw = String(req.query.text || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const lang = /^[a-z]{2}(-[A-Z]{2})?$/.test(String(req.query.lang || '')) ? String(req.query.lang) : 'ml';
+  if (!raw) return res.status(400).json({ error: 'Missing text' });
+  const text = raw.slice(0, 190);
+  try {
+    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(lang)}&client=tw-ob&q=${encodeURIComponent(text)}`;
+    const r = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'Referer': 'https://translate.google.com/'
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!r.ok) return res.status(502).json({ error: 'TTS upstream failed' });
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
   }
 });
 
