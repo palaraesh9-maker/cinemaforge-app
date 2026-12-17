@@ -3851,6 +3851,36 @@
       }
       e.target.value = '';
     });
+
+    // ---- Manual Fresh Start (Cleanup GitHub + Reset Local Movie State, preserving lang & YouTube OAuth) ----
+    window._freshStartMovie = async function () {
+      const ok = confirm(
+        'പഴയ സിനിമയുടെ GitHub ക്ലിപ്പുകളും, ref ചിത്രങ്ങളും, song/bgm ഓഡിയോകളും, പഴയ 4K Releases-ഉം നീക്കം ചെയ്ത് പുതിയ സിനിമയ്ക്കായി ആപ്പ് ഫ്രഷ് ആയി തുടങ്ങണോ?\n\n(YouTube കണക്ഷനും ഭാഷയും സേവ് ചെയ്ത് വെച്ചിട്ടുള്ള Draft Slot-കളും സുരക്ഷിതമായിരിക്കും.)'
+      );
+      if (!ok) return;
+      const btns = document.querySelectorAll('#fresh-start-btn, button[onclick*="window._freshStartMovie()"]');
+      btns.forEach((b) => { b.disabled = true; b.style.opacity = '0.6'; });
+      try {
+        showToast('🧹 പഴയ ഫയലുകൾ നീക്കം ചെയ്യുന്നു...');
+        const res = await fetch('/api/cleanup-project', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deleteReleases: true })
+        });
+        const data = (typeof safeJson === 'function') ? await safeJson(res) : await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Cleanup failed');
+        const prevLang = (typeof state === 'object' && state && state.lang) ? state.lang : 'ml';
+        localStorage.removeItem(STORAGE_KEY);
+        if (typeof state === 'object' && state) {
+          state.lang = prevLang;
+        }
+        showToast(`✅ Fresh Start പൂർത്തിയായി! (${data.deletedCount ?? 0} ഫയലുകൾ നീക്കി)`);
+        setTimeout(() => window.location.reload(), 900);
+      } catch (err) {
+        showToast('❌ ക്ലീനപ്പ് പിശക്: ' + (err.message || 'Unknown error'));
+        btns.forEach((b) => { b.disabled = false; b.style.opacity = ''; });
+      }
+    };
   </script>
   <div id="done-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-emerald-500/50 p-5 text-center space-y-3 shadow-2xl">
