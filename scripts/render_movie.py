@@ -29,6 +29,8 @@ trim_flash = bool(job.get('trimFlash', False))
 burn_captions = bool(job.get('burnCaptions', False))
 film_grade = bool(job.get('filmGrade', True))
 smooth_flow = bool(job.get('smoothFlow', True))
+subtitle_style = str(job.get('subtitleStyle', 'netflix')).strip().lower()
+recap_text = str(job.get('recapText', '')).strip()
 images_only = bool(job.get('imagesOnly', False))
 sheets_only = bool(job.get('sheetsOnly', False))
 batch_start = max(1, int(job.get('batchStart', 1)))
@@ -835,7 +837,13 @@ vf_master = 'scale=3840:2160:flags=lanczos'
 if film_grade:
     vf_master += ',eq=contrast=1.05:saturation=1.08,noise=alls=3:allf=t+u'
 if burn_captions and os.path.exists(srt_path) and len(srt_entries) > 0:
-    vf_master += f",subtitles={srt_path}:force_style='FontName=Noto Sans Malayalam,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,MarginV=45'"
+    if subtitle_style == 'hotstar':
+        sub_style = "FontName=Noto Sans Malayalam,FontSize=21,PrimaryColour=&H0038D4FF,OutlineColour=&H00000000,BackColour=&H60000000,Bold=1,BorderStyle=1,Outline=2.5,Shadow=1,MarginV=48"
+    elif subtitle_style == 'short':
+        sub_style = "FontName=Noto Sans Malayalam,FontSize=24,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H90000000,Bold=1,BorderStyle=3,Outline=3,Shadow=0,MarginV=78"
+    else:
+        sub_style = "FontName=Noto Sans Malayalam,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H40000000,Bold=0,BorderStyle=1,Outline=2,Shadow=1,MarginV=45"
+    vf_master += f",subtitles={srt_path}:force_style='{sub_style}'"
 
 master_raw = 'output/Full_Movie_4K_raw.mp4' if os.path.exists('bgm.mp3') else 'output/Full_Movie_4K.mp4'
 if assembled_1080p and os.path.exists(assembled_1080p):
@@ -861,6 +869,56 @@ else:
         '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-fps_mode', 'cfr', '-r', '24', '-g', '24',
         '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', master_raw
     ], check=True)
+
+
+# ---- Optional Web Series "Previously On..." Opening Recap Card (5s) ----
+if recap_text and os.path.exists(master_raw):
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        import textwrap
+        recap_png = 'tmp_recap_card.png'
+        recap_mp4 = 'tmp_recap_card.mp4'
+        img_r = Image.new('RGB', (1920, 1080), (4, 8, 20))
+        dr = ImageDraw.Draw(img_r)
+        # Subtle theatrical vignette border
+        dr.rectangle([48, 48, 1872, 1032], outline=(245, 158, 11), width=3)
+        f_path = None
+        for cand in [
+            '/usr/share/fonts/truetype/noto/NotoSansMalayalam-Bold.ttf',
+            '/usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+        ]:
+            if os.path.exists(cand):
+                f_path = cand
+                break
+        f_head = ImageFont.truetype(f_path, 48) if f_path else ImageFont.load_default()
+        f_body = ImageFont.truetype(f_path, 38) if f_path else ImageFont.load_default()
+        dr.text((960, 260), "PREVIOUSLY ON...", fill=(245, 158, 11), font=f_head, anchor='mm')
+        wrapped = textwrap.wrap(recap_text[:340], width=42)[:6]
+        y_pos = 400
+        for ln in wrapped:
+            dr.text((960, y_pos), ln, fill=(241, 245, 249), font=f_body, anchor='mm')
+            y_pos += 68
+        img_r.save(recap_png)
+        subprocess.run([
+            'ffmpeg', '-y', '-loop', '1', '-i', recap_png,
+            '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
+            '-t', '5.0',
+            '-vf', 'scale=3840:2160:flags=lanczos,setsar=1,fade=t=in:st=0:d=0.6,fade=t=out:st=4.3:d=0.7',
+            '-c:v', 'libx264', '-crf', '18', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-r', '24', '-g', '24',
+            '-c:a', 'aac', '-b:a', '192k', '-shortest', recap_mp4
+        ], check=True)
+        with open('tmp_recap_concat.txt', 'w') as cf:
+            cf.write(f"file '{os.path.abspath(recap_mp4)}'\nfile '{os.path.abspath(master_raw)}'\n")
+        merged_tmp = 'tmp_master_with_recap.mp4'
+        subprocess.run([
+            'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', 'tmp_recap_concat.txt',
+            '-c', 'copy', '-movflags', '+faststart', merged_tmp
+        ], check=True)
+        os.replace(merged_tmp, master_raw)
+        print("Prepended 5s Web Series Previously On recap card.")
+    except Exception as _re:
+        print("Recap card skipped:", _re)
 
 if os.path.exists('bgm.mp3'):
     subprocess.run([
