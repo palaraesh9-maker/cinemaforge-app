@@ -8,6 +8,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const DB_FILE = path.join(__dirname, 'database.json');
+const clipPreviewCache = new Map();
 
 app.use(cors());
 app.use(express.json({ limit: '6mb' }));
@@ -888,7 +889,6 @@ async function ghFetchRetry(url, options = {}, retries = 3) {
   }
   throw lastErr || new Error('GitHub request failed');
 }
-    if (typeof clipPreviewCache !== 'undefined') clipPreviewCache.clear();
 
 async function cleanupGitHubProject(deleteReleases = false) {
   const ghToken = (process.env.GITHUB_TOKEN || '').trim();
@@ -1428,7 +1428,6 @@ app.get('/api/ref-image/:name', async (req, res) => {
 });
 
 
-const clipPreviewCache = new Map();
 app.get('/api/clip-video/:name', async (req, res) => {
   const ghToken = process.env.GITHUB_TOKEN;
   const ghRepo = process.env.GITHUB_REPO || 'palaraesh9-maker/cinemaforge-app';
