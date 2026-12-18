@@ -186,6 +186,7 @@
               <option value="Musical & Artistic Passion">Musical & Artistic Passion (സംഗീത / കലാ പ്രമേയം)</option>
               <option value="Dark Comedy & Heist">Dark Comedy & Heist (ഡാർക്ക് കോമഡി / ഹീസ്റ്റ്)</option>
             </select>
+            <button type="button" id="shuffle-sub-btn" onclick="window._shuffleSubGenres()" class="mt-2 px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500 text-teal-200 hover:text-slate-950 text-[11px] font-semibold cursor-pointer">🎲 വേറെ സബ്-പ്രമേയം മാറ്റുക (Shuffle Blend)</button>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
@@ -1529,19 +1530,67 @@
         sel.appendChild(ogRest);
       });
 
+      // Pick a FRESH, non-repeating sub-genre pair whenever autoSelectBest is true
+      function pickFreshSubPair(pKey, list) {
+        if (!list || list.length < 2) return ['', ''];
+        let hist = {};
+        try { hist = JSON.parse(localStorage.getItem('cinemaforge_recent_blends') || '{}'); } catch (_) {}
+        const used = Array.isArray(hist[pKey]) ? hist[pKey] : [];
+        // Build unique candidate pairs
+        const pairs = [];
+        for (let i = 0; i < list.length; i++) {
+          for (let j = i + 1; j < list.length; j++) {
+            pairs.push([list[i], list[j]]);
+          }
+        }
+        // Filter out recently used pairs
+        let avail = pairs.filter((pr) => !used.includes(pr.join('|')));
+        if (avail.length === 0) {
+          avail = pairs;
+          hist[pKey] = [];
+        }
+        // Also shuffle recs order in dropdown visually on each rotation
+        const chosen = avail[Math.floor(Math.random() * avail.length)];
+        hist[pKey] = [...(hist[pKey] || []), chosen.join('|')].slice(-6);
+        try { localStorage.setItem('cinemaforge_recent_blends', JSON.stringify(hist)); } catch (_) {}
+        return chosen;
+      }
+
       if (autoSelectBest && primary && recs.length >= 2) {
-        b1El.value = recs[0];
-        b2El.value = recs[1];
+        const [s1, s2] = pickFreshSubPair(primary, recs);
+        b1El.value = s1;
+        b2El.value = s2;
+        if (typeof showToast === 'function') {
+          showToast(state.lang === 'ml' ? `🎲 പുതിയ സബ് പ്രമേയം: ${s1} + ${s2}` : `🎲 Fresh blend: ${s1} + ${s2}`);
+        }
       } else {
         b1El.value = prev1 && prev1 !== primary ? prev1 : '';
         b2El.value = prev2 && prev2 !== primary ? prev2 : '';
       }
     }
+    window._shuffleSubGenres = function () {
+      const pEl = document.getElementById('primary-genre-select');
+      if (pEl && !pEl.value) {
+        if (typeof showToast === 'function') showToast(state.lang === 'ml' ? 'ആദ്യം ഒരു പ്രധാന പ്രമേയം തിരഞ്ഞെടുക്കുക!' : 'Pick a Primary Genre first!');
+        return;
+      }
+      updateSubGenreDropdowns(true);
+    };
 
     document.getElementById('primary-genre-select')?.addEventListener('change', () => {
       updateSubGenreDropdowns(true);
     });
-    updateSubGenreDropdowns(false);
+    // If page reloads with a Primary Genre already selected and both blends empty, auto-pick a fresh pair
+    (() => {
+      const pEl = document.getElementById('primary-genre-select');
+      const b1El = document.getElementById('blend-genre-1');
+      const b2El = document.getElementById('blend-genre-2');
+      if (pEl && pEl.value && b1El && b2El && !b1El.value && !b2El.value) {
+        updateSubGenreDropdowns(true);
+      } else {
+        updateSubGenreDropdowns(false);
+      }
+    })();
 
         renderAll();
           showToast(state.lang === 'ml' ? '6 മിനിറ്റ് സിനിമാ പ്ലാൻ ലോഡ് ചെയ്തു!' : '6-Minute Blueprint Loaded!');
