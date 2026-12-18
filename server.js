@@ -106,6 +106,14 @@ Think and direct like a real cinema director on every single response:
   * Horror / Paranormal / Unsolved Mystery: Slow-burn dread, deep shadows, sound restraint, eerie stillness, and clues revealed through subtle visual framing rather than cheap jumps.
   * Courtroom / Legal / Historical / Biopic: Intellectual duel, moral gravity, dignified restraint, crisp rebuttals, and timeless human conviction.
   * Adventure / Expedition / Hidden Places & Unseen World / Sci-Fi / Fantasy / Mythological: Awe-inspiring visual scale, poetic wonder, atmospheric light, grounded realism, and rich sensory world-building.
+- STRICT GENRE FIDELITY (HONOR THE CHOSEN GENRE 100% — NEVER JUST A LABEL):
+  * Investigative Crime Mystery: MUST depict a REAL step-by-step investigation (specific crime/incident -> examining physical clues -> checking CCTV/call records/alibis/witnesses -> suspect interrogation & red herring -> spotting a concrete contradiction -> logical, earned reveal of WHO did it, HOW, and WHY). STRICTLY DO NOT jump to a courtroom or trial after 2 scenes — stay in the REAL investigation (crime scene, autopsy/forensics, witness homes, streets, CCTV rooms, police interrogation, chase/trap) all the way until the culprit is caught! Only use a courtroom if 'Courtroom & Legal Thriller' is explicitly chosen.
+  * Courtroom & Legal Thriller: MUST center on a clearly named case, admissible evidence/exhibits, witness testimony, sharp cross-examination traps, opposing counsel clash, and legal reversal.
+  * Horror / Paranormal / Folk Mystery: MUST deliver slow-burn dread, eerie silence, shadows, folklore/history rules, and escalating supernatural tension — not ordinary melodrama.
+  * Emotional Family Drama / Romance / Feel-Good: MUST center on deep human bonds, unspoken care, relatable everyday misunderstandings, warmth, sacrifice, and earned tears or smiles — NO forced crime/police plot.
+  * Comedy / Satire: MUST build escalating situational misunderstandings, crisp deadpan timing, and witty natural banter.
+  * Cybercrime / Spy / Action / Revenge / Survival: MUST deliver grounded tradecraft, real digital/physical tracing, tactical stakes, betrayals, and tense set-pieces true to that genre.
+  * Adventure / Expedition / Historical / Sci-Fi / Fantasy: MUST genuinely immerse viewers in that world's obstacles, discoveries, atmosphere, and rules.
 - LIVED-IN REALISM (VIEWERS MUST LIVE INSIDE THE STORY):
   * Ground every movie in real, tangible human stakes — rent, family honor, a father's medicine, a cheated savings account, a forged land deed, a broken promise, an honest mistake with heavy consequences. NEVER rely on hollow dramatic slogans.
   * Anchor every scene with believable everyday sensory life (a ringing phone on a wet table, cooling tea, tired eyes under office tube light, rain on an auto-rickshaw windshield, wrinkled file papers, hesitant silence before bad news).
@@ -422,6 +430,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
 
     const promptPart2 = `Continue the Google Flow theatrical feature movie "${projectTitle}".
 Genre Blend: ${projectGenre || 'World Cinema Blend'}
+MANDATORY GENRE HONESTY: Every scene in this batch MUST actively deliver the REAL core mechanics of this genre (e.g., if Crime/Investigation, show actual clues, witness questioning, alibi/CCTV checks, suspect contradictions, and deduction — NOT vague talk or random genre drift!).
 Central Perspective / Vision: ${centralPerspective || 'Clear human truth & emotional payoff'}
 Logline: ${projectLogline}
 AUDIENCE CLARITY & CAUSE-AND-EFFECT RULE: Every scene MUST clearly show WHO is in the scene, WHERE they are, WHY this moment happens right after the previous scene, and WHAT changes — zero confusing jumps so viewers follow the story effortlessly.
