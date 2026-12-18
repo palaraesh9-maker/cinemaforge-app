@@ -299,9 +299,34 @@ app.post('/api/generate-movie', async (req, res) => {
         ? `Today's top YouTube trends by views: ${liveTrendsList.slice(0, 6).map((t) => `"${t.title}" (${t.views} views)`).join('; ')}. Pick the ONE trend with highest YouTube storytelling & fast-monetization potential (avoiding copyrighted news/defamation, making a 100% original dramatic thriller/emotional story).`
         : `Pick a viral 2026 YouTube storytelling theme ideal for fast monetization.`;
 
+    const FRESH_STORY_SEEDS = [
+      'Set in a coastal Kerala fishing harbor or lighthouse town at dusk',
+      'Set in a misty high-range tea estate or hill station village in monsoon',
+      'Set inside a bustling small-town railway junction, night train, or bus stand',
+      'Set around an ancestral heritage tharavadu with a hidden family document',
+      'Set in a quiet backwater island ferry community with tight-knit neighbors',
+      'Set in a busy modern Kochi/city corporate office, tech lab, or late-night newsroom',
+      'Set in a rural panchayat office, village cooperative bank, or local court complex',
+      'Set in a mountain border check-post or forest range station at night',
+      'Set around an old college hostel reunion, school library, or hospital night shift',
+      'Set in a traditional festival preparation ground or temple/church town street'
+    ];
+    const FRESH_TWIST_LENSES = [
+      'Twist via an ordinary overlooked witness (tea-shop owner, driver, clerk, or nurse)',
+      'Twist via a misplaced everyday object (old key, receipt, voice note, or photograph)',
+      'Twist via a moral dilemma where both sides believe they are doing the right thing',
+      'Twist via a false assumption established in Scene 1 that reverses completely before the climax',
+      'Twist via a secret connection between two seemingly unrelated strangers',
+      'Twist via a ticking clock (one night, one train, one hearing, or one phone call)'
+    ];
+    const pickedSeed = FRESH_STORY_SEEDS[Math.floor(Math.random() * FRESH_STORY_SEEDS.length)];
+    const pickedTwist = FRESH_TWIST_LENSES[Math.floor(Math.random() * FRESH_TWIST_LENSES.length)];
+    const uniqueSeedCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const antiRepeatRule = `ORIGINALITY & ANTI-REPETITION SEED [#${uniqueSeedCode}]: Even if this same genre was used before, invent a 100% BRAND-NEW story, fresh occupations, fresh character names (STRICTLY DO NOT reuse generic overused names like Adarsh/ആദർശ്, Meera/മീര, Arjun/അർജുൻ, or Kavya/കാവ്യ), fresh conflict, and fresh setting. Creative Inspiration — ${pickedSeed}. Narrative Angle — ${pickedTwist}.`;
+
     const allGenres = [primaryGenre, ...(Array.isArray(blendGenres) ? blendGenres : [])].filter(Boolean);
     const genreDirective = allGenres.length > 0
-      ? `GENRE & MULTI-THEME BLEND: Seamlessly blend ${allGenres.join(' + ')} into ONE cohesive world-cinema story (like modern global cinema where genres amplify each other naturally).`
+      ? `${antiRepeatRule}\nGENRE & MULTI-THEME BLEND: Seamlessly blend ${allGenres.join(' + ')} into ONE cohesive world-cinema story (like modern global cinema where genres amplify each other naturally).`
       : 'GENRE: Pick a compelling modern world-cinema multi-genre blend (e.g., Emotional Drama + Mystery Thriller).';
     const perspDirective = perspective && perspective.trim()
       ? `CENTRAL PERSPECTIVE / VISION (MUST DRIVE EVERY ACT): "${perspective.trim()}".`
