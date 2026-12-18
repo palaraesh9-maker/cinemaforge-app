@@ -49,6 +49,56 @@ async function getTopTodayTrends(region = 'IN') {
     .sort((a, b) => b.views - a.views);
 }
 
+function repairJsonString(raw) {
+  let s = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/,\s*([}\]])/g, '$1'); // trailing commas before } or ]
+
+  // Escape literal control chars (\n, \r, \t) inside double-quoted strings
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) {
+        out += ch;
+        esc = false;
+      } else if (ch === '\\') {
+        out += ch;
+        esc = true;
+      } else if (ch === '"') {
+        // Peek ahead: if next non-space char is NOT : , } ] or EOF, this quote is likely unescaped inside a value
+        let j = i + 1;
+        while (j < s.length && (s[j] === ' ' || s[j] === '\t' || s[j] === '\r' || s[j] === '\n')) j++;
+        const nextCh = s[j];
+        if (nextCh === ':' || nextCh === ',' || nextCh === '}' || nextCh === ']' || j >= s.length) {
+          inStr = false;
+          out += ch;
+        } else {
+          out += '\\"';
+        }
+      } else if (ch === '\n') {
+        out += '\\n';
+      } else if (ch === '\r') {
+        out += '\\r';
+      } else if (ch === '\t') {
+        out += '\\t';
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inStr = true;
+      }
+      out += ch;
+    }
+  }
+  return out
+    .replace(/,\s*([}\]])/g, '$1')
+    .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
+}
+
 function extractJson(text) {
   const cleaned = String(text || '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
@@ -57,10 +107,27 @@ function extractJson(text) {
     .trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
-  if (start !== -1 && end !== -1) {
-    return JSON.parse(cleaned.slice(start, end + 1));
+  const slice = (start !== -1 && end !== -1) ? cleaned.slice(start, end + 1) : cleaned;
+
+  try {
+    return JSON.parse(slice);
+  } catch (e1) {
+    // Pass 1: strip trailing commas only
+    try {
+      return JSON.parse(slice.replace(/,\s*([}\]])/g, '$1'));
+    } catch (_) {}
+    // Pass 2: full state-machine repair (control chars, unescaped inner quotes, trailing commas, unquoted keys)
+    try {
+      return JSON.parse(repairJsonString(slice));
+    } catch (e2) {
+      const m = String(e1.message || '').match(/position\s+(\d+)/i);
+      if (m) {
+        const pos = Number(m[1]);
+        console.error('[extractJson] raw snippet:', JSON.stringify(slice.slice(Math.max(0, pos - 60), pos + 60)));
+      }
+      throw e1;
+    }
   }
-  return JSON.parse(cleaned);
 }
 
 let cachedFreeModels = [];
@@ -256,7 +323,7 @@ async function callAI(prompt, language) {
   if (geminiKey) {
     for (const gMod of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const ms = timeLeft(20000);
+        const ms = timeLeft(gMod === 'gemini-3.5-flash-lite' ? 24000 : 18000);
         if (ms < 3000) break;
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
@@ -267,7 +334,7 @@ async function callAI(prompt, language) {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json' }
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
             })
           });
           const data = await response.json();
@@ -282,7 +349,11 @@ async function callAI(prompt, language) {
           }
           break;
         } catch (err) {
-          errors.push(`Gemini(${gMod}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
+          const em = err.name === 'TimeoutError' ? 'Timed out' : err.message;
+          errors.push(`Gemini(${gMod}): ${em}`);
+          if (/JSON|Unexpected token|Expected /i.test(em) && attempt === 0 && timeLeft(8000) >= 6000) {
+            continue;
+          }
           break;
         }
       }
@@ -499,7 +570,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
       .map((c) => `${c.name} (${c.sheetName}): ${c.appearance}, ${c.outfit}, Voice: ${c.voiceProfile || ''}`)
       .join(' | ');
     const startNote = startNum === 1
-      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: "' + projectTitle + '". Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen."). OPENING 10-SECOND YOUTUBE HOOK: Scenes 2 and 3 MUST immediately grip the viewer with a compelling hook (shocking mystery question, tense confrontation, emotional stakes, or breathtaking unseen location reveal) right after the Title Card before settling into Act 1 warmth.'
+      ? 'Scene 1 MUST be the 16:9 Title Card (imagePrompt: "16:9 title card. [visuals] with 3D glowing metallic typography: \'' + projectTitle + '\'. Photorealistic 8k.", videoPrompt: "16:9 slow cinematic camera push through the atmospheric street/scene of the reference image with volumetric fog and dramatic lighting, strictly NO text, NO letters, NO words, NO logos on screen."). OPENING 10-SECOND YOUTUBE HOOK: Scenes 2 and 3 MUST immediately grip the viewer with a compelling hook (shocking mystery question, tense confrontation, emotional stakes, or breathtaking unseen location reveal) right after the Title Card before settling into Act 1 warmth.'
       : '';
     const seriesCtx = storyFormat === 'series'
       ? `WEB SERIES EPISODE ${episodeNumber}${seriesName ? ` ("${seriesName}")` : ''}${previousCliffhanger ? ` — Continuing directly from previous episode cliffhanger: ${previousCliffhanger}` : ''}. DO NOT resolve the overarching series mystery! End the final scene of this episode with a shocking, gripping CLIFFHANGER + End Credits ("തുടരും... / To Be Continued in Episode ${Number(episodeNumber) + 1}").`
@@ -588,7 +659,7 @@ Return ONLY valid JSON with concise, accurate English visual specifications for 
                   { inlineData: { mimeType, data: imageBase64 } }
                 ]
               }],
-              generationConfig: { responseMimeType: 'application/json' }
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
             })
           });
           const data = await response.json();
