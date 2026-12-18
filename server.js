@@ -90,6 +90,65 @@ async function getLiveOpenRouterFreeModels() {
   }
 }
 
+
+// ---- Dynamic 4-Phase Genre Story-Arc Roadmap (keeps every genre 100% honest to its true path) ----
+function getGenreArcRoadmap(genreText, startNum = 1) {
+  const g = String(genreText || '').toLowerCase();
+  let phases;
+  if (g.includes('investigative') || (g.includes('crime') && !g.includes('courtroom'))) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Crime discovery, victim/stakes, first physical clue at the crime scene, and case assigned to the investigator. (NO courtroom or trial yet!)',
+      'Phase 2A (Scenes 13–24): Real step-by-step investigation — witness interviews, CCTV/call-record checks, forensics, alibi verification, and first suspect/red herring. (Stay in the investigation!)',
+      'Phase 2B (Scenes 25–36): Contradiction exposed, hidden motive uncovered, danger/chase/trap for the investigator, and cornering the real culprit with undeniable proof.',
+      'Phase 3 (Scenes 37+): Earned arrest, legal/courtroom procedure & trial ONLY NOW if fitting, truth revealed, justice/punishment delivered, and emotional aftermath.'
+    ];
+  } else if (g.includes('courtroom') || g.includes('legal')) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Incident & wrongful accusation, why the lawyer takes the case, client stakes, and filing the legal battle.',
+      'Phase 2A (Scenes 13–24): Pre-trial evidence gathering, hostile witness briefing, first court hearing, and opposing counsel gaining the upper hand.',
+      'Phase 2B (Scenes 25–36): Sharp cross-examination trap, surprise exhibit/witness reversal, exposing perjury, and intense moral confrontation.',
+      'Phase 3 (Scenes 37+): Decisive closing argument, judge verdict/punishment, truth vindicated, and heartfelt aftermath.'
+    ];
+  } else if (g.includes('horror') || g.includes('paranormal') || g.includes('folk')) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Normal arrival in the setting, subtle unsettling omen, and first unexplained eerie sound/sight.',
+      'Phase 2A (Scenes 13–24): Escalating dread, discovering the place/object history & rules of the haunting, rising isolation and fear.',
+      'Phase 2B (Scenes 25–36): First direct terrifying encounter, failed escape/misconception shattered, uncovering the dark truth behind the haunting.',
+      'Phase 3 (Scenes 37+): High-tension final ritual/confrontation/escape, earned chilling resolution, and lingering final beat.'
+    ];
+  } else if (g.includes('family') || g.includes('emotional') || g.includes('feel-good') || g.includes('romantic') || g.includes('musical')) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Warm lived-in everyday world, relationships, unspoken affection/tension, and relatable inciting incident.',
+      'Phase 2A (Scenes 13–24): Bonding moments, small humor/warmth, growing emotional dreams, and the first quiet crack/misunderstanding.',
+      'Phase 2B (Scenes 25–36): Honest emotional fallout, sacrifice or painful truth revealed, distance/heartbreak where stakes feel deeply real.',
+      'Phase 3 (Scenes 37+): Sincere reconciliation/realization, earned tears or smiles, warm human payoff, and memorable closing image.'
+    ];
+  } else if (g.includes('comedy') || g.includes('satire')) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Relatable flaw/goal, comic world setup, and the harmless white lie or mistake that starts the snowball.',
+      'Phase 2A (Scenes 13–24): First escalation — awkward cover-up, eccentric supporting characters, deadpan situational misunderstandings.',
+      'Phase 2B (Scenes 25–36): Peak chaos — all lies collide at once in the worst possible moment, frantic funny attempts to fix it.',
+      'Phase 3 (Scenes 37+): Hilarious truth reveal, poetic comic karma, warm laugh-out-loud payoff.'
+    ];
+  } else if (g.includes('cyber') || g.includes('spy') || g.includes('action') || g.includes('revenge') || g.includes('survival')) {
+    phases = [
+      'Phase 1 (Scenes 1–12): Clear threat/betrayal/target, personal stakes, and first high-tension brush with the antagonist or hazard.',
+      'Phase 2A (Scenes 13–24): Planning, digital/physical tracing, assembling clues/allies, and first tactical setback.',
+      'Phase 2B (Scenes 25–36): Ambush/betrayal, ticking-clock pressure, high-stakes chase or confrontation where the hero is cornered.',
+      'Phase 3 (Scenes 37+): Smart counter-move, decisive climax showdown, truth & justice earned, and clean closing beat.'
+    ];
+  } else {
+    phases = [
+      'Phase 1 (Scenes 1–12): Grounded world-building, clear protagonist desire/stakes, and compelling inciting event.',
+      'Phase 2A (Scenes 13–24): Active obstacles, discoveries, deepening character bonds, and rising conflict.',
+      'Phase 2B (Scenes 25–36): Major turning point/betrayal, highest stakes, forcing the protagonist into a decisive choice.',
+      'Phase 3 (Scenes 37+): Earned climax true to the genre, clear resolution of consequences, and satisfying ending.'
+    ];
+  }
+  const activeIdx = startNum <= 12 ? 0 : startNum <= 24 ? 1 : startNum <= 36 ? 2 : 3;
+  return `FULL GENRE PATH (FOLLOW STRICTLY — DO NOT SKIP PHASES):\n- ${phases.join('\n- ')}\n>>> CURRENT BATCH (starting Scene ${startNum}) MUST STAY IN: ${phases[activeIdx]}`;
+}
+
 const DIRECTOR_SYSTEM_ROLE = `You are a master feature-film director, screenwriter, and showrunner (blending the visual poetry and emotional depth of top Malayalam & world cinema with tight YouTube retention pacing).
 Think and direct like a real cinema director on every single response:
 - VISUAL STORYTELLING: Show emotions through eyes, posture, silence, motivated light, and blocking — never write flat exposition.
@@ -221,12 +280,12 @@ async function callAI(prompt, language) {
 
   // 4. Gemini fallback (if region supports it)
   if (geminiKey) {
-    for (const gMod of ['gemini-3.5-flash-lite']) {
+    for (const gMod of ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.0-flash']) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
         const response = await fetch(url, {
           method: 'POST',
-          signal: AbortSignal.timeout(90000),
+          signal: AbortSignal.timeout(45000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
@@ -430,7 +489,7 @@ app.post('/api/generate-movie-part2', async (req, res) => {
 
     const promptPart2 = `Continue the Google Flow theatrical feature movie "${projectTitle}".
 Genre Blend: ${projectGenre || 'World Cinema Blend'}
-MANDATORY GENRE HONESTY: Every scene in this batch MUST actively deliver the REAL core mechanics of this genre (e.g., if Crime/Investigation, show actual clues, witness questioning, alibi/CCTV checks, suspect contradictions, and deduction — NOT vague talk or random genre drift!).
+${getGenreArcRoadmap(projectGenre, startNum)}
 Central Perspective / Vision: ${centralPerspective || 'Clear human truth & emotional payoff'}
 Logline: ${projectLogline}
 AUDIENCE CLARITY & CAUSE-AND-EFFECT RULE: Every scene MUST clearly show WHO is in the scene, WHERE they are, WHY this moment happens right after the previous scene, and WHAT changes — zero confusing jumps so viewers follow the story effortlessly.
