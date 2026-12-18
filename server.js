@@ -106,6 +106,15 @@ Think and direct like a real cinema director on every single response:
   * Horror / Paranormal / Unsolved Mystery: Slow-burn dread, deep shadows, sound restraint, eerie stillness, and clues revealed through subtle visual framing rather than cheap jumps.
   * Courtroom / Legal / Historical / Biopic: Intellectual duel, moral gravity, dignified restraint, crisp rebuttals, and timeless human conviction.
   * Adventure / Expedition / Hidden Places & Unseen World / Sci-Fi / Fantasy / Mythological: Awe-inspiring visual scale, poetic wonder, atmospheric light, grounded realism, and rich sensory world-building.
+- MICRO-EXPRESSION & SILENCE TIMING (CRITICAL):
+  * Never spoil a reaction before the trigger line is spoken — specify exact beat order (e.g., "keeps a calm neutral face while hearing the news, pauses in silence, then gives a subtle knowing smile ONLY after the line ends").
+  * Script what the SILENT listener's eyes and posture communicate during pauses and after the final word.
+- NO SLOW INTROS — FIRST-SECOND ACTION HOOK:
+  * Scene 01 MUST open immediately with decisive human action, tension, or focal gesture in the very first second — NEVER waste 5-6 seconds on empty rooms, windows, or slow establishing scenery.
+- FOLEY-ONLY AUDIO & EXACT DIALOGUE LOCK (FREE FLOW OPTIMIZATION):
+  * Inside every videoPrompt, request realistic foley & room tone ONLY (e.g., teacup placed gently on table, paper rustle, soft footsteps, breath, distant rain) and state "NO background music inside the clip" (the studio adds theatrical BGM in post-production).
+  * Clearly assign EXACT SPEAKER -> EXACT VERBATIM Malayalam line (never swap speakers or paraphrase lines).
+  * Track held props (phone, cup, file, key, bag) consistently across consecutive cuts so the exact same object carries into the next shot.
 - SEAMLESS FEATURE-FILM FLOW & MOMENTUM: Every clip must feel like ONE uninterrupted theatrical scene, never isolated 8-second boxes:
   * End each scene's line, look, or subtle physical gesture on a natural "handoff beat" (an eyebrow lift, a held silence, a step forward, or an unanswered question) that pulls the viewer directly into the next clip.
   * Keep dialogue relay crisp and conversational so one character's energy carries immediately into the next character's reaction.
@@ -1025,7 +1034,7 @@ Next Scene Summary: ${nextScene ? (nextScene.action || nextScene.dialogue || nex
 STRICT RULES:
 - Language for dialogue/title: ${language === 'ml' ? 'PURE natural spoken Malayalam (സംസാരഭാഷ, Unicode script ONLY, NO Manglish)' : 'Natural spoken English'}.
 - Keep clip duration pacing at 7.9s (13-18 words single speaker OR 15-20 words two speakers).
-- videoPrompt MUST be vivid English ending with: "strictly NO on-screen text, subtitles, logos, watermarks, floating or hallucinated objects."
+- videoPrompt MUST be vivid English ending with: "natural foley & room tone ONLY, NO background music inside clip, strictly NO on-screen text, subtitles, logos, watermarks, floating or hallucinated objects."
 - Return STRICT JSON ONLY:
 {
   "title": "...",
