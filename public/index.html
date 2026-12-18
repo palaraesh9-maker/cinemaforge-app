@@ -2171,6 +2171,7 @@
             previousCliffhanger: state.previousCliffhanger || '',
             continuityBible: state.continuityBible || {},
             lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
+            previousScenesDigest: (state.scenes || []).slice(-8).map((s, idx) => `#${s.sceneNumber || s.clipNum || (cnt - Math.min(8, cnt) + idx + 1)} [${s.location || ''}]: ${s.title || ''} — ${String(s.dialogue || '').replace(/\s+/g, ' ').slice(0, 140)}`).join('\n'),
             startNum,
             endNum,
             language: state.lang
