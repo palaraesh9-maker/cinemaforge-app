@@ -437,7 +437,7 @@ Follow ALL strict rules:
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
 - Include specific background score in bgmCue (instruments, mood, tempo; use "Soft natural ambient sound only, no music" for Scenes 14-18 Song Montage) and ambient sound in sfx — NEVER mention musical instruments (trumpets, horns, violins, guitars) inside imagePrompt or videoPrompt so Flow does not draw floating instruments.
-- Spoken dialogue lines MUST be in ${targetLang}. Keep IMAGE PROMPT, VIDEO PROMPT, VFX, SFX, bgmCue in English. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts, strictly NO on-screen text, NO subtitles, NO letters, NO logos, NO watermarks, NO floating or hallucinated objects").
+- Spoken dialogue lines, "title", "location", AND "directorNote" MUST be in ${targetLang} (when Malayalam, write title, location, and directorNote in PURE NATURAL MALAYALAM UNICODE മലയാളം so the Director's Table Read reads 100% in Malayalam — NEVER English!). Keep ONLY imagePrompt, videoPrompt, negativePrompt, vfx, sfx, bgmCue in English for Google Flow. Start EVERY videoPrompt with the active character's English sheetName & physical action (never start with detached body parts like "Hands..." and never use "off-camera"), when 2 characters appear describe their exact positions and physical interaction clearly, followed by setting, lighting/ambiance, and camera rules ("natural 8-second motion, zero rotation, zero orbit, one continuous shot, no cuts, strictly NO on-screen text, NO subtitles, NO letters, NO logos, NO watermarks, NO floating or hallucinated objects").
 Return ONLY valid JSON:
 {
   "storyComplete": false,
@@ -1032,7 +1032,7 @@ Current Action: ${scene.action || ''}
 Next Scene Summary: ${nextScene ? (nextScene.action || nextScene.dialogue || nextScene.title) : 'Ending scene'}
 
 STRICT RULES:
-- Language for dialogue/title: ${language === 'ml' ? 'PURE natural spoken Malayalam (സംസാരഭാഷ, Unicode script ONLY, NO Manglish)' : 'Natural spoken English'}.
+- Language for dialogue, title, location, and directorNote: ${language === 'ml' ? 'PURE natural spoken Malayalam (സംസാരഭാഷ, Unicode script ONLY, NO English or Manglish)' : 'Natural spoken English'}.
 - Keep clip duration pacing at 7.9s (13-18 words single speaker OR 15-20 words two speakers).
 - videoPrompt MUST be vivid English ending with: "natural foley & room tone ONLY, NO background music inside clip, strictly NO on-screen text, subtitles, logos, watermarks, floating or hallucinated objects."
 - Return STRICT JSON ONLY:
