@@ -1,0 +1,82 @@
+{
+  "imagesOnly": true,
+  "sheetsOnly": true,
+  "batchStart": 1,
+  "batchEnd": 1,
+  "language": "ml",
+  "projectTitle": "രാത്രിയുടെ വിലാസം",
+  "projectGenre": "Investigative Crime Mystery + Psychological Thriller + Courtroom & Legal Thriller",
+  "continuityBible": {
+    "characters": [
+      {
+        "name": "നിഖിൽ മേനോൻ",
+        "sheetName": "Nikhil Menon",
+        "role": "Lead Defense Attorney",
+        "appearance": "Sharp jawline, intense piercing gaze, calm demeanor under immense pressure, mid-30s",
+        "outfit": "Charcoal grey tailored business suit, crisp white cotton shirt, silk dark blue tie",
+        "voiceProfile": "Deep, measured, authoritative baritone with a calm cynical edge",
+        "sheetPrompt": "Full-body 3-view character sheet featuring front view, back view, and a close-up face portrait of a sharp 35-year-old male defense attorney with a charcoal grey tailored business suit, crisp white shirt, clean-shaved, intense focused expression, neutral plain light grey background, cinematic studio lighting, photorealistic ARRI style",
+        "wardrobeSwapPrompt": "The same 35-year-old male defense attorney wearing a black lawyer robe over his charcoal grey suit, crisp white collar bands, serious expression, plain neutral background"
+      },
+      {
+        "name": "ശ്രദ്ധ വർമ്മ",
+        "sheetName": "Shradha Varma",
+        "role": "Corporate Chief Financial Officer & Prime Suspect",
+        "appearance": "Poised, sharp observant eyes, subtle nervous micro-expressions, late 20s",
+        "outfit": "Emerald green silk blazer, minimalist gold neck chain, tailored black trousers",
+        "voiceProfile": "Controlled, articulate, rhythmic Malayalam with slight tremor in moments of high stress",
+        "sheetPrompt": "Full-body 3-view character sheet featuring front view, back view, and a close-up face portrait of an intelligent 28-year-old female corporate executive wearing an emerald green silk blazer, minimalist gold chain, calm composed expression, neutral plain light grey background, cinematic studio lighting, photorealistic ARRI style",
+        "wardrobeSwapPrompt": "The same 28-year-old female corporate executive wearing a dark navy blue trench coat over her emerald green blazer, tense expression, plain neutral background"
+      },
+      {
+        "name": "ജസ്റ്റിസ് മാത്യു കുര്യൻ",
+        "sheetName": "Justice Mathews Kurian",
+        "role": "Presiding Judge",
+        "appearance": "Venerable, silver-haired, commanding presence, sharp discerning eyes behind wire-rimmed glasses",
+        "outfit": "Traditional judicial black robe, white collar bands",
+        "voiceProfile": "Deep, resonant, unhurried voice that commands absolute silence in the courtroom",
+        "sheetPrompt": "Full-body 3-view character sheet featuring front view, back view, and a close-up face portrait of a distinguished 55-year-old male judge with silver hair, wire-rimmed glasses, wearing judicial black robes, stern wise expression, neutral plain light grey background, cinematic studio lighting, photorealistic ARRI style",
+        "wardrobeSwapPrompt": "The same 55-year-old male judge sitting down at a wooden judge bench wearing judicial black robes, authoritative expression, courtroom background"
+      }
+    ],
+    "locations": [
+      {
+        "name": "കൊച്ചി ഹൈടെക് കോർപ്പറേറ്റ് ബോർഡ് റൂം",
+        "visualStyle": "Modern minimalist glass architecture, dark walnut wood conference table, blue ambient city night lights through floor-to-ceiling windows",
+        "refPrompt": "Interior of a modern high-end corporate boardroom in Kochi at night, dark walnut wood table, floor-to-ceiling glass windows showing distant city skyline lights, cool blue and warm amber practical lighting, cinematic anamorphic lens flare, photorealistic ARRI Alexa 65 style"
+      },
+      {
+        "name": "രാത്രികാല ജില്ലാ കോടതി ഹാൾ",
+        "visualStyle": "Old colonial stone architecture, towering mahogany bookshelves, high ceilings, dramatic overhead tungsten pendant lights casting deep shadows",
+        "refPrompt": "Interior of a historic courtroom at night, towering mahogany walls, judge podium, wooden witness box, dramatic overhead pool of light on the wooden floor, moody shadows, photorealistic ARRI style"
+      }
+    ],
+    "props": [
+      {
+        "name": "രഹസ്യ ഡിജിറ്റൽ ടാബ്‌ലെറ്റ്",
+        "refPrompt": "A sleek modern metal-cased digital tablet displaying encrypted financial spreadsheets on screen, held in hands, dramatic side rim light, photorealistic close-up prop"
+      },
+      {
+        "name": "തടിയുടെ ജഡ്ജി ഗേബിൾ ഹാമ്മർ",
+        "refPrompt": "A polished dark mahogany wooden gavel and striking block resting on a courtroom desk, sharp focus, moody dramatic lighting, photorealistic prop"
+      }
+    ]
+  },
+  "scenes": [],
+  "songs": [
+    {
+      "id": "m-1797572831024-0",
+      "title": "രാത്രിയുടെ കൽപന",
+      "mood": "Melancholic yet tense investigative thriller melody",
+      "scene": "Scene 20-25 Montage",
+      "musicStylePrompt": "Neo-classical dark thriller cinematic theme, slow tempo 72 BPM, atmospheric cello, soft haunting piano notes, ambient synth pads, minimal rhythmic acoustic guitar, deep emotional female humming vocal style, no upbeat pop drums",
+      "lyrics": "[Verse 1]\nനിഴലുകൾ നീളുന്ന വഴികളിൽ\nസത്യത്തിൻ കനലുകൾ എരിയുന്നു\nഉറങ്ങാത്ത നഗരത്തിൻ മൗനത്തിൽ\nആരുടെയോ തേങ്ങലുകൾ കേൾക്കുന്നു\n\n[Chorus]\nകണ്ണീരിൻ അടിയൊഴുക്കിൽ കാവലായ്\nആരാണ് സത്യത്തിൻ സാക്ഷിയായ്\nതീനാളം പടരുന്ന രാത്രിയിൽ\nവിധിയുടെ ചോദ്യങ്ങൾ ബാക്കിയായ്"
+    }
+  ],
+  "youtube": {
+    "title": "രാത്രിയുടെ വിലാസം | Official Malayalam Thriller Movie | Theatrical Cut",
+    "tags": "Malayalam thriller movie, Kochi crime story, courtroom drama, investigative mystery, latest Malayalam cinema, corporate thriller, full movie trailer",
+    "thumbnailConcept": "A tense medium close-up of Nikhil Menon illuminated by the cool blue glow of a digital tablet in a dark room, his eyes locked onto the camera with piercing intensity while blurred city lights glow in the deep background."
+  },
+  "ghRepo": "palaraesh9-maker/cinemaforge-app"
+}
