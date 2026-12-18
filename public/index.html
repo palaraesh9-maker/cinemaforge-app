@@ -1990,12 +1990,12 @@
       if (cnt === 0) {
         st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
         sub.textContent = state.lang === 'ml' ? 'കഥയുടെ ഒഴുക്കനുസരിച്ച് ആദ്യ സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Act 1 scenes.';
-        btn.textContent = state.lang === 'ml' ? '▶ Continue → ആദ്യ സീനുകൾ (1–20)' : '▶ Continue → Generate Act 1';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → ആദ്യ സീനുകൾ (1–8)' : '▶ Continue → Generate Scenes (1–8)';
         btn.dataset.mode = 'batch';
       } else if (!hasCredits) {
         const nextStart = cnt + 1;
-        const nextEnd = cnt + 20;
-        const stepNum = Math.floor(cnt / 20) + 2;
+        const nextEnd = cnt + 8;
+        const stepNum = Math.floor(cnt / 8) + 2;
         st.textContent = state.lang === 'ml' ? `✅ ഇതുവരെ ${cnt} സീനുകൾ തയ്യാറായി!` : `✅ ${cnt} Scenes Generated So Far!`;
         sub.textContent = state.lang === 'ml'
           ? 'കഥാഗതിക്ക് അനുസരിച്ച് അടുത്ത സീനുകൾ സ്വയം വളരും (നിശ്ചിത പരിധിയില്ല).'
@@ -2148,14 +2148,15 @@
       }
       const cnt = (state.scenes || []).length;
       const startNum = cnt + 1;
-      const endNum = cnt + 10;
+      const endNum = cnt + 8;
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
       const _eb = document.getElementById('stepwise-err-box'); if (_eb) _eb.classList.add('hidden');
+      let timer;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 110000);
+        timer = setTimeout(() => ctrl.abort(), 62000);
         const res = await fetch('/api/generate-movie-part2', {
           method: 'POST',
           signal: ctrl.signal,
@@ -2178,9 +2179,20 @@
           })
         });
         clearTimeout(timer);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Batch generation failed');
-        (data.scenes || []).forEach((sc, i) => {
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error(res.ok
+            ? 'AI-ൽ നിന്ന് ശരിയായ മറുപടി കിട്ടിയില്ല — വീണ്ടും അമർത്തുക.'
+            : `സെർവർ സമയം കഴിഞ്ഞു (${res.status}) — അല്പം കഴിഞ്ഞ് വീണ്ടും Continue അമർത്തുക.`);
+        }
+        if (!res.ok) throw new Error(data.error || `Batch generation failed (${res.status})`);
+        if (!Array.isArray(data.scenes) || data.scenes.length === 0) {
+          throw new Error('AI സീനുകൾ തിരികെ തന്നില്ല — വീണ്ടും Continue അമർത്തുക.');
+        }
+        data.scenes.forEach((sc, i) => {
           state.scenes.push({ id: `sc-${startNum}-` + Date.now() + '-' + i, ...sc });
         });
         if (data.storyComplete) state.storyComplete = true;
@@ -2189,7 +2201,23 @@
         renderStepwiseBar();
         showToast(state.lang === 'ml' ? `സീൻ ${startNum}–${state.scenes.length} ചേർത്തു!` : `Added Scenes ${startNum}–${state.scenes.length}!`);
       } catch (err) {
-        showToast(err.message);
+        clearTimeout(timer);
+        const em = err.name === 'AbortError'
+          ? 'AI സമയം കഴിഞ്ഞു (Timeout 62s) — വീണ്ടും Continue അമർത്തുക.'
+          : (err.message || 'Scene generation failed');
+        showToast('❌ ' + em);
+        let errBox = document.getElementById('stepwise-err-box');
+        const barHost = document.getElementById('stepwise-gen-bar') || btn.parentNode;
+        if (!errBox && barHost) {
+          errBox = document.createElement('p');
+          errBox.id = 'stepwise-err-box';
+          errBox.className = 'mt-2 w-full text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 break-words';
+          barHost.appendChild(errBox);
+        }
+        if (errBox) {
+          errBox.textContent = '❌ ' + em;
+          errBox.classList.remove('hidden');
+        }
         btn.textContent = oldText;
       } finally {
         btn.disabled = false;
