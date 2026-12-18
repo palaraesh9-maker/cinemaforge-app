@@ -2148,10 +2148,11 @@
       }
       const cnt = (state.scenes || []).length;
       const startNum = cnt + 1;
-      const endNum = cnt + 20;
+      const endNum = cnt + 10;
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
+      const _eb = document.getElementById('stepwise-err-box'); if (_eb) _eb.classList.add('hidden');
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 110000);
@@ -2415,7 +2416,17 @@
         renderAll();
         showToast(state.lang === 'ml' ? '10 പുതിയ സീനുകൾ കൂടി ചേർത്തു!' : 'Added 10 more scenes!');
       } catch (err) {
-        showToast(err.message);
+        const em = err.name === 'AbortError' ? 'AI സമയം കഴിഞ്ഞു (Timeout) — വീണ്ടും Continue അമർത്തുക.' : (err.message || 'Scene generation failed');
+        showToast('❌ ' + em);
+        let errBox = document.getElementById('stepwise-err-box');
+        if (!errBox) {
+          errBox = document.createElement('p');
+          errBox.id = 'stepwise-err-box';
+          errBox.className = 'mt-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2';
+          btn.parentNode.appendChild(errBox);
+        }
+        errBox.textContent = '❌ ' + em;
+        errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
         btn.textContent = '+10 Scenes';
