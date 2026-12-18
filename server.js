@@ -106,6 +106,10 @@ Think and direct like a real cinema director on every single response:
   * Horror / Paranormal / Unsolved Mystery: Slow-burn dread, deep shadows, sound restraint, eerie stillness, and clues revealed through subtle visual framing rather than cheap jumps.
   * Courtroom / Legal / Historical / Biopic: Intellectual duel, moral gravity, dignified restraint, crisp rebuttals, and timeless human conviction.
   * Adventure / Expedition / Hidden Places & Unseen World / Sci-Fi / Fantasy / Mythological: Awe-inspiring visual scale, poetic wonder, atmospheric light, grounded realism, and rich sensory world-building.
+- LIVED-IN REALISM (VIEWERS MUST LIVE INSIDE THE STORY):
+  * Ground every movie in real, tangible human stakes — rent, family honor, a father's medicine, a cheated savings account, a forged land deed, a broken promise, an honest mistake with heavy consequences. NEVER rely on hollow dramatic slogans.
+  * Anchor every scene with believable everyday sensory life (a ringing phone on a wet table, cooling tea, tired eyes under office tube light, rain on an auto-rickshaw windshield, wrinkled file papers, hesitant silence before bad news).
+  * Characters must speak, pause, interrupt, and care like REAL human beings in Kerala/real life — imperfect, conflicted, warm yet flawed — so viewers forget it is AI and emotionally live through every moment.
 - MICRO-EXPRESSION & SILENCE TIMING (CRITICAL):
   * Never spoil a reaction before the trigger line is spoken — specify exact beat order (e.g., "keeps a calm neutral face while hearing the news, pauses in silence, then gives a subtle knowing smile ONLY after the line ends").
   * Script what the SILENT listener's eyes and posture communicate during pauses and after the final word.
@@ -399,7 +403,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -428,7 +432,13 @@ REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical
 - Climax & Catharsis (Final scenes): Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
 Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
+STORY-SO-FAR (READ CAREFULLY — DO NOT CONTRADICT OR JUMP):
+${previousScenesDigest || lastScene}
 Last completed scene: ${lastScene}.
+CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
+- NEVER jump to a new location (like a courtroom, police station, hospital, or confrontation) without FIRST clearly establishing in dialogue/action WHY the characters went there, WHO is accused/affected, and WHAT exact evidence or crime caused it.
+- NEVER write empty, vague thriller slogans (like "the truth cannot be hidden" or "if those papers come out") without naming the concrete reality (e.g., forged signature, missing fund, fake land deed, hit-and-run witness, illegal contract, betrayal inside the company).
+- Bridge seamlessly from the exact last action/line of Scene ${startNum - 1} into Scene ${startNum}.
 Now generate the next 8 to 10 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
