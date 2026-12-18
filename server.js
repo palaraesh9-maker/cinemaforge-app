@@ -199,39 +199,46 @@ async function callAI(prompt, language) {
   const openRouterKey = process.env.OPENROUTER_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
   const errors = [];
+  // Stay strictly under Render's ~60s HTTP request timeout so we always return clear JSON instead of silent hang
+  const deadline = Date.now() + 48000;
+  const timeLeft = (cap) => Math.max(0, Math.min(cap, deadline - Date.now()));
 
-  // 1. Hugging Face Router (if HF_TOKEN is set - fast 2-5s)
+  // 1. Hugging Face Router (fast 2-8s if HF_TOKEN is set)
   if (hfToken) {
     for (const hfMod of ['openai/gpt-oss-120b:fastest', 'Qwen/Qwen2.5-72B-Instruct:fastest']) {
+      const ms = timeLeft(12000);
+      if (ms < 2500) break;
       try {
         const response = await fetch('https://router.huggingface.co/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(ms),
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${hfToken}` },
-          body: JSON.stringify({ model: hfMod, messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }], max_tokens: 2400 })
+          body: JSON.stringify({ model: hfMod, messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }], max_tokens: 2600 })
         });
         const data = await response.json();
         const content = data.choices?.[0]?.message?.content;
         if (response.ok && content && content.trim()) return extractJson(content);
         errors.push(`HF(${hfMod}): ${data.error?.message || response.status}`);
       } catch (err) {
-        errors.push(`HF(${hfMod}): ${err.message}`);
+        errors.push(`HF(${hfMod}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
       }
     }
   }
 
-  // 2. Groq (if GROQ_API_KEY is set)
+  // 2. Groq (fast 2-8s if GROQ_API_KEY is set)
   if (groqKey) {
     for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
+      const ms = timeLeft(12000);
+      if (ms < 2500) break;
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(ms),
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
           body: JSON.stringify({
             model: gModel,
             messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-            max_tokens: 2400,
+            max_tokens: 2600,
             response_format: { type: 'json_object' }
           })
         });
@@ -240,53 +247,22 @@ async function callAI(prompt, language) {
         if (response.ok && content && content.trim()) return extractJson(content);
         errors.push(`Groq(${gModel}): ${data.error?.message || response.status}`);
       } catch (err) {
-        errors.push(`Groq(${gModel}): ${err.message}`);
+        errors.push(`Groq(${gModel}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
       }
     }
   }
 
-  // 3. OpenRouter (openrouter/free first with full 55s timeout)
-  if (openRouterKey) {
-    const modelsToTry = await getLiveOpenRouterFreeModels();
-    for (const modelId of modelsToTry) {
-      try {
-        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          signal: AbortSignal.timeout(55000),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${openRouterKey}`,
-            'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
-            'X-Title': 'CinemaForge Studio'
-          },
-          body: JSON.stringify({
-            model: modelId,
-            messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-            max_tokens: 2400
-          })
-        });
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (response.ok && content && content.trim()) {
-          lastWorkingOpenRouterModel = modelId;
-          return extractJson(content);
-        }
-        errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
-      } catch (fetchErr) {
-        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out (55s)' : fetchErr.message}`);
-      }
-    }
-  }
-
-  // 4. Gemini fallback (live 2026 models with auto-retry on temporary 503 high demand)
+  // 3. Gemini (live 2026 models — fast lite model first so scenes arrive in ~6-15s without hitting 60s limit)
   if (geminiKey) {
-    for (const gMod of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+    for (const gMod of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
       for (let attempt = 0; attempt < 2; attempt++) {
+        const ms = timeLeft(20000);
+        if (ms < 3000) break;
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
           const response = await fetch(url, {
             method: 'POST',
-            signal: AbortSignal.timeout(55000),
+            signal: AbortSignal.timeout(ms),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
@@ -299,23 +275,58 @@ async function callAI(prompt, language) {
           if (response.ok && text) return extractJson(text);
           const msg = data.error?.message || String(response.status);
           errors.push(`Gemini(${gMod}): ${msg}`);
-          if (/location is not supported/i.test(msg)) return (() => { throw new Error(errors.join(' | ')); })();
-          if (response.status === 503 || response.status === 429 || /high demand|temporary|overloaded/i.test(msg)) {
-            if (attempt === 0) {
-              await new Promise((r) => setTimeout(r, 2500));
-              continue;
-            }
+          if (/location is not supported/i.test(msg)) break;
+          if ((response.status === 503 || response.status === 429 || /high demand|temporary|overloaded/i.test(msg)) && attempt === 0 && timeLeft(6000) >= 4500) {
+            await new Promise((r) => setTimeout(r, 1200));
+            continue;
           }
           break;
         } catch (err) {
-          errors.push(`Gemini(${gMod}): ${err.message}`);
+          errors.push(`Gemini(${gMod}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
           break;
         }
       }
     }
   }
 
-  throw new Error(errors.join(' | ') || 'No AI API key configured.');
+  // 4. OpenRouter free fallback (cap to first 2 models within remaining deadline)
+  if (openRouterKey && timeLeft(8000) >= 3500) {
+    const modelsToTry = (await getLiveOpenRouterFreeModels()).slice(0, 2);
+    for (const modelId of modelsToTry) {
+      const ms = timeLeft(16000);
+      if (ms < 3000) break;
+      try {
+        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          signal: AbortSignal.timeout(ms),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://cinemaforge-app.onrender.com',
+            'X-Title': 'CinemaForge Studio'
+          },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
+            max_tokens: 2600
+          })
+        });
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content;
+        if (response.ok && content && content.trim()) {
+          lastWorkingOpenRouterModel = modelId;
+          return extractJson(content);
+        }
+        errors.push(`${modelId}: ${data.error?.message || (response.ok ? 'empty content' : response.status)}`);
+      } catch (fetchErr) {
+        errors.push(`${modelId}: ${fetchErr.name === 'TimeoutError' ? 'Timed out' : fetchErr.message}`);
+      }
+    }
+  }
+
+  const finalMsg = errors.join(' | ') || 'No AI API key configured.';
+  console.error('[callAI] failed:', finalMsg);
+  throw new Error(finalMsg);
 }
 
 function formatSceneFlow(sc, idx) {
@@ -480,7 +491,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 20, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 18, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -517,7 +528,7 @@ CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 - NEVER jump to a new location (like a courtroom, police station, hospital, or confrontation) without FIRST clearly establishing in dialogue/action WHY the characters went there, WHO is accused/affected, and WHAT exact evidence or crime caused it.
 - NEVER write empty, vague thriller slogans (like "the truth cannot be hidden" or "if those papers come out") without naming the concrete reality (e.g., forged signature, missing fund, fake land deed, hit-and-run witness, illegal contract, betrayal inside the company).
 - Bridge seamlessly from the exact last action/line of Scene ${startNum - 1} into Scene ${startNum}.
-Now generate the next 8 to 10 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
+Now generate the next 6 to 8 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
@@ -541,6 +552,7 @@ Return ONLY valid JSON:
     }));
     res.json({ scenes: added, storyComplete: Boolean(part2.storyComplete) });
   } catch (err) {
+    console.error('[generate-movie-part2] error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -562,7 +574,7 @@ Return ONLY valid JSON with concise, accurate English visual specifications for 
     const errors = [];
 
     if (geminiKey) {
-      for (const gMod of ['gemini-2.5-flash', 'gemini-3.5-flash-lite']) {
+      for (const gMod of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
           const response = await fetch(url, {
