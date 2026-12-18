@@ -278,29 +278,39 @@ async function callAI(prompt, language) {
     }
   }
 
-  // 4. Gemini fallback (if region supports it)
+  // 4. Gemini fallback (live 2026 models with auto-retry on temporary 503 high demand)
   if (geminiKey) {
-    for (const gMod of ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.0-flash']) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          signal: AbortSignal.timeout(45000),
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        });
-        const data = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (response.ok && text) return extractJson(text);
-        const msg = data.error?.message || String(response.status);
-        errors.push(`Gemini(${gMod}): ${msg}`);
-        if (/location is not supported/i.test(msg)) break;
-      } catch (err) {
-        errors.push(`Gemini(${gMod}): ${err.message}`);
+    for (const gMod of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
+          const response = await fetch(url, {
+            method: 'POST',
+            signal: AbortSignal.timeout(55000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: DIRECTOR_SYSTEM_ROLE }] },
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          const data = await response.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (response.ok && text) return extractJson(text);
+          const msg = data.error?.message || String(response.status);
+          errors.push(`Gemini(${gMod}): ${msg}`);
+          if (/location is not supported/i.test(msg)) return (() => { throw new Error(errors.join(' | ')); })();
+          if (response.status === 503 || response.status === 429 || /high demand|temporary|overloaded/i.test(msg)) {
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 2500));
+              continue;
+            }
+          }
+          break;
+        } catch (err) {
+          errors.push(`Gemini(${gMod}): ${err.message}`);
+          break;
+        }
       }
     }
   }
