@@ -317,7 +317,7 @@ async function callAI(prompt, language) {
             body: JSON.stringify({
               model: gModel,
               messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-              max_tokens: 3600,
+              max_tokens: 2600,
               temperature: 0.7
             })
           });
@@ -595,7 +595,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', storyLedger = null, startNum = 11, endNum = 15, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', storyLedger = null, startNum = 11, endNum = 14, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -626,14 +626,14 @@ REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical
 Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 STORY TRUTH LEDGER (MASTER SCREENPLAY COMPASS — NEVER CONTRADICT):
-${storyLedger ? JSON.stringify(storyLedger) : 'NOT CREATED YET — define concrete exactCrime, culpritAndMotive, keyEvidence, plantedClues, and openQuestions in THIS batch!'}
+${storyLedger ? JSON.stringify(storyLedger).slice(0, 900) : 'NOT CREATED YET — define concrete exactCrime, culpritAndMotive, keyEvidence, plantedClues, and openQuestions in THIS batch!'}
 4 REAL-CINEMA SCREENPLAY LAWS (INSPIRED BY MASTERPIECE MALAYALAM THRILLERS):
 1. PLANT & PAYOFF: Plant concrete ordinary details/objects/dates/places early and pay them off in the twist or climax — never invent unexplained last-minute files.
 2. SCENE GOAL -> OBSTACLE -> TURN: Every single scene MUST enter with a clear goal, hit resistance, and exit with a NEW concrete fact, clue, or changed relationship (zero filler/mood-repeat scenes).
 3. ACTIVE COUNTER-MOVE: The opposing force/culprit must actively react, cover tracks, mislead, or test the protagonist — never stay passive until the finale.
 4. COMPLETE RESOLUTION GATE: NEVER set "storyComplete": true until EVERY openQuestion is explicitly answered on screen in Malayalam dialogue and the exact crime, motive, culprit, and proof are 100% clear to the audience.
 STORY-SO-FAR (READ CAREFULLY — DO NOT CONTRADICT OR JUMP):
-${previousScenesDigest || lastScene}
+${String(previousScenesDigest || lastScene).slice(-900)}
 Last completed scene: ${lastScene}.
 CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 - NEVER jump to a new location (like a courtroom, police station, hospital, or confrontation) without FIRST clearly establishing in dialogue/action WHY the characters went there, WHO is accused/affected, and WHAT exact evidence or crime caused it.
@@ -642,7 +642,7 @@ CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
   * Whenever ANY document, file, bank statement, letter, recording, or clue is found, discussed, handed to police, or presented in court, state 3 concrete facts clearly: (1) EXACTLY WHAT the crime/betrayal is (e.g., forged land deed, stolen fund, fake medical bill, hit-and-run cover-up, bribe transfer), (2) EXACT proof inside the document (exact amount, date, fake signature, account transfer, deleted CCTV timestamp, or witness name), and (3) WHO did it and WHY.
   * By Scene 25–30 (and ALWAYS before police handover or climax), every viewer MUST clearly understand the exact crime, motive, culprit, and exact proof — zero guesswork left behind!
 - Bridge seamlessly from the exact last action/line of Scene ${startNum - 1} into Scene ${startNum}.
-Now generate the next 4 to 5 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
+Now generate the next 3 to 4 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera character dialogue (optional atmospheric Narrator Voiceover is allowed sparingly on ~10-15% opening/time-jump/transition scenes — specify tone like "deep calm Malayalam male narrator" or "soft emotional Malayalam female narrator", never celebrity names, while characters keep closed lips).
