@@ -714,6 +714,10 @@
           <button type="button" id="copy-yt-chapters-btn" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-xs font-semibold cursor-pointer">⏱️ Copy YouTube Chapters (00:00)</button>
           <button type="button" id="gen-en-yt-pack-btn" class="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500 text-purple-200 hover:text-white text-xs font-semibold cursor-pointer">🌍 English Pack &amp; .srt</button>
           <button type="button" id="gen-thumb-ideas-btn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 text-xs font-semibold cursor-pointer">🖼️ 3 Thumbnail Ideas</button>
+          <div class="w-full mt-2 rounded-lg bg-slate-900/80 border border-emerald-500/30 p-2.5 space-y-1.5">
+            <label for="yt-audience-learnings" class="block text-[11px] font-bold text-emerald-300">📊 YouTube Analytics Feedback → അടുത്ത സിനിമയ്ക്ക്</label>
+            <textarea id="yt-audience-learnings" rows="2" placeholder="നിങ്ങളുടെ ചാനലിൽ കൂടുതൽ കണ്ട പ്രമേയം / ടൈറ്റിൽ ശൈലി ഇവിടെ എഴുതുക (ഉദാ: ക്രൈം ത്രില്ലറിനും ചോദ്യരൂപത്തിലുള്ള ടൈറ്റിലിനും കൂടുതൽ വ്യൂസ് കിട്ടി). അടുത്ത Step 1 സിനിമയിൽ ഇത് സ്വയം പ്രയോഗിക്കും." oninput="try{localStorage.setItem('cinemaforge_audience_learnings', this.value);}catch(_){}" class="w-full rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400"></textarea>
+          </div>
         </div>
       </div>
 
@@ -2113,7 +2117,8 @@
             perspective,
             storyFormat: document.getElementById('story-format-select')?.value || 'movie',
             episodeNumber: Number(document.getElementById('series-episode-num')?.value || 1),
-            seriesName: document.getElementById('series-name-input')?.value?.trim() || ''
+            seriesName: document.getElementById('series-name-input')?.value?.trim() || '',
+            audienceLearnings: (document.getElementById('yt-audience-learnings')?.value || localStorage.getItem('cinemaforge_audience_learnings') || '').trim()
           })
         });
         clearTimeout(timer);
@@ -2248,6 +2253,7 @@
       }
     });
 
+    try{const _al=document.getElementById('yt-audience-learnings');if(_al)_al.value=localStorage.getItem('cinemaforge_audience_learnings')||'';}catch(_){}
     renderAll();
     renderStepwiseBar();
 
