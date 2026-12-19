@@ -1994,12 +1994,12 @@
       if (cnt === 0) {
         st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
         sub.textContent = state.lang === 'ml' ? 'കഥയുടെ ഒഴുക്കനുസരിച്ച് ആദ്യ സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Act 1 scenes.';
-        btn.textContent = state.lang === 'ml' ? '▶ Continue → ആദ്യ സീനുകൾ (1–5)' : '▶ Continue → Generate Scenes (1–5)';
+        btn.textContent = state.lang === 'ml' ? '▶ Continue → ആദ്യ സീനുകൾ (1–4)' : '▶ Continue → Generate Scenes (1–4)';
         btn.dataset.mode = 'batch';
       } else if (!hasCredits) {
         const nextStart = cnt + 1;
-        const nextEnd = cnt + 5;
-        const stepNum = Math.floor(cnt / 5) + 2;
+        const nextEnd = cnt + 4;
+        const stepNum = Math.floor(cnt / 4) + 2;
         st.textContent = state.lang === 'ml' ? `✅ ഇതുവരെ ${cnt} സീനുകൾ തയ്യാറായി!` : `✅ ${cnt} Scenes Generated So Far!`;
         sub.textContent = state.lang === 'ml'
           ? 'കഥാഗതിക്ക് അനുസരിച്ച് അടുത്ത സീനുകൾ സ്വയം വളരും (നിശ്ചിത പരിധിയില്ല).'
@@ -2175,7 +2175,7 @@
       }
       const cnt = (state.scenes || []).length;
       const startNum = cnt + 1;
-      const endNum = cnt + 5;
+      const endNum = cnt + 4;
       const oldText = btn.textContent;
       btn.disabled = true;
       btn.textContent = state.lang === 'ml' ? `⏳ സീൻ ${startNum}–${endNum} തയ്യാറാക്കുന്നു...` : `⏳ Generating Scenes ${startNum}–${endNum}...`;
@@ -2199,7 +2199,7 @@
             previousCliffhanger: state.previousCliffhanger || '',
             continuityBible: state.continuityBible || {},
             lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
-            previousScenesDigest: (state.scenes || []).slice(-8).map((s, idx) => `#${s.sceneNumber || s.clipNum || (cnt - Math.min(8, cnt) + idx + 1)} [${s.location || ''}]: ${s.title || ''} — ${String(s.dialogue || '').replace(/\s+/g, ' ').slice(0, 140)}`).join('\n'),
+            previousScenesDigest: (state.scenes || []).slice(-5).map((s, idx) => `#${s.sceneNumber || s.clipNum || (cnt - Math.min(5, cnt) + idx + 1)} [${s.location || ''}]: ${s.title || ''} — ${String(s.dialogue || '').replace(/\s+/g, ' ').slice(0, 100)}`).join('\n'),
             storyLedger: state.storyLedger || null,
             startNum,
             endNum,
