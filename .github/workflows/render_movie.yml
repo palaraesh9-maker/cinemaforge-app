@@ -65,6 +65,9 @@ jobs:
             output/clips.zip
             output/Reference_Images_Numbered.zip
             output/Shorts_Teaser_9x16.mp4
+            output/Shorts_01_OpeningHook_9x16.mp4
+            output/Shorts_02_MidTwist_9x16.mp4
+            output/Shorts_03_ClimaxHook_9x16.mp4
           retention-days: 7
           if-no-files-found: ignore
 
@@ -81,3 +84,6 @@ jobs:
             output/clips.zip
             output/Reference_Images_Numbered.zip
             output/Shorts_Teaser_9x16.mp4
+            output/Shorts_01_OpeningHook_9x16.mp4
+            output/Shorts_02_MidTwist_9x16.mp4
+            output/Shorts_03_ClimaxHook_9x16.mp4
