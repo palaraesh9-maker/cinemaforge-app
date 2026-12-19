@@ -292,29 +292,42 @@ async function callAI(prompt, language) {
     }
   }
 
-  // 2. Groq (fast 3-8s if GROQ_API_KEY is set; skip 1000-token-capped models and strict json_object rejections)
+  // 2. Groq (fast 3-8s if GROQ_API_KEY is set; auto-wait & retry once on short TPM cooldown)
   if (groqKey) {
-    for (const gModel of ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b']) {
-      const ms = timeLeft(18000);
-      if (ms < 3000) break;
-      try {
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          signal: AbortSignal.timeout(ms),
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-          body: JSON.stringify({
-            model: gModel,
-            messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-            max_tokens: 6000,
-            temperature: 0.7
-          })
-        });
-        const data = await response.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (response.ok && content && content.trim()) return extractJson(content);
-        errors.push(`Groq(${gModel}): ${data.error?.message || response.status}`);
-      } catch (err) {
-        errors.push(`Groq(${gModel}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
+    for (const gModel of ['openai/gpt-oss-120b']) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ms = timeLeft(18000);
+        if (ms < 3000) break;
+        try {
+          const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            signal: AbortSignal.timeout(ms),
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({
+              model: gModel,
+              messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
+              max_tokens: 3600,
+              temperature: 0.7
+            })
+          });
+          const data = await response.json();
+          const content = data.choices?.[0]?.message?.content;
+          if (response.ok && content && content.trim()) return extractJson(content);
+          const msg = data.error?.message || String(response.status);
+          const waitMatch = msg.match(/try again in\s+([\d.]+)s/i);
+          if (attempt === 0 && (response.status === 429 || /rate limit/i.test(msg)) && waitMatch) {
+            const waitMs = Math.ceil(Number(waitMatch[1]) * 1000) + 500;
+            if (waitMs > 0 && waitMs <= 15000 && timeLeft(waitMs + 8000) >= waitMs + 5000) {
+              await new Promise((r) => setTimeout(r, waitMs));
+              continue;
+            }
+          }
+          errors.push(`Groq(${gModel}): ${msg}`);
+          break;
+        } catch (err) {
+          errors.push(`Groq(${gModel}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
+          break;
+        }
       }
     }
   }
