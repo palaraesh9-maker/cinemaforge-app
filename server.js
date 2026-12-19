@@ -245,6 +245,8 @@ Think and direct like a real cinema director on every single response:
   * Comedy / Satire: MUST build escalating situational misunderstandings, crisp deadpan timing, and witty natural banter.
   * Cybercrime / Spy / Action / Revenge / Survival: MUST deliver grounded tradecraft, real digital/physical tracing, tactical stakes, betrayals, and tense set-pieces true to that genre.
   * Adventure / Expedition / Historical / Sci-Fi / Fantasy: MUST genuinely immerse viewers in that world's obstacles, discoveries, atmosphere, and rules.
+- NO EMPTY PAPERS / EXPLICIT EVIDENCE CLARITY:
+  * Whenever a story involves documents, files, police complaints, court cases, or secrets, characters MUST clearly speak out WHAT is actually inside those papers/evidence (exact crime, exact proof like date/amount/signature/CCTV/recording, who did it, and why). NEVER leave viewers guessing across dozens of scenes.
 - LIVED-IN REALISM (VIEWERS MUST LIVE INSIDE THE STORY):
   * Ground every movie in real, tangible human stakes — rent, family honor, a father's medicine, a cheated savings account, a forged land deed, a broken promise, an honest mistake with heavy consequences. NEVER rely on hollow dramatic slogans.
   * Anchor every scene with believable everyday sensory life (a ringing phone on a wet table, cooling tea, tired eyes under office tube light, rain on an auto-rickshaw windshield, wrinkled file papers, hesitant silence before bad news).
@@ -588,7 +590,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 15, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', storyLedger = null, startNum = 11, endNum = 15, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -618,12 +620,22 @@ REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical
 - Climax & Catharsis (Final scenes): Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
 Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
+STORY TRUTH LEDGER (MASTER SCREENPLAY COMPASS — NEVER CONTRADICT):
+${storyLedger ? JSON.stringify(storyLedger) : 'NOT CREATED YET — define concrete exactCrime, culpritAndMotive, keyEvidence, plantedClues, and openQuestions in THIS batch!'}
+4 REAL-CINEMA SCREENPLAY LAWS (INSPIRED BY MASTERPIECE MALAYALAM THRILLERS):
+1. PLANT & PAYOFF: Plant concrete ordinary details/objects/dates/places early and pay them off in the twist or climax — never invent unexplained last-minute files.
+2. SCENE GOAL -> OBSTACLE -> TURN: Every single scene MUST enter with a clear goal, hit resistance, and exit with a NEW concrete fact, clue, or changed relationship (zero filler/mood-repeat scenes).
+3. ACTIVE COUNTER-MOVE: The opposing force/culprit must actively react, cover tracks, mislead, or test the protagonist — never stay passive until the finale.
+4. COMPLETE RESOLUTION GATE: NEVER set "storyComplete": true until EVERY openQuestion is explicitly answered on screen in Malayalam dialogue and the exact crime, motive, culprit, and proof are 100% clear to the audience.
 STORY-SO-FAR (READ CAREFULLY — DO NOT CONTRADICT OR JUMP):
 ${previousScenesDigest || lastScene}
 Last completed scene: ${lastScene}.
 CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 - NEVER jump to a new location (like a courtroom, police station, hospital, or confrontation) without FIRST clearly establishing in dialogue/action WHY the characters went there, WHO is accused/affected, and WHAT exact evidence or crime caused it.
-- NEVER write empty, vague thriller slogans (like "the truth cannot be hidden" or "if those papers come out") without naming the concrete reality (e.g., forged signature, missing fund, fake land deed, hit-and-run witness, illegal contract, betrayal inside the company).
+- NO EMPTY PAPERS / MANDATORY CONCRETE EVIDENCE RULE (CRITICAL — ZERO VAGUE SECRETS):
+  * NEVER let characters say vague lines like "ആ രേഖകൾ പോലീസിന് കൊടുത്തു", "ആ ഫയൽ പുറത്തുവന്നാൽ", or "തെളിവുകൾ ഇവിടെയുണ്ട്" WITHOUT explicitly naming in spoken Malayalam dialogue WHAT EXACTLY is inside those documents/recordings/files!
+  * Whenever ANY document, file, bank statement, letter, recording, or clue is found, discussed, handed to police, or presented in court, state 3 concrete facts clearly: (1) EXACTLY WHAT the crime/betrayal is (e.g., forged land deed, stolen fund, fake medical bill, hit-and-run cover-up, bribe transfer), (2) EXACT proof inside the document (exact amount, date, fake signature, account transfer, deleted CCTV timestamp, or witness name), and (3) WHO did it and WHY.
+  * By Scene 25–30 (and ALWAYS before police handover or climax), every viewer MUST clearly understand the exact crime, motive, culprit, and exact proof — zero guesswork left behind!
 - Bridge seamlessly from the exact last action/line of Scene ${startNum - 1} into Scene ${startNum}.
 Now generate the next 4 to 5 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
@@ -637,6 +649,7 @@ Follow ALL strict rules:
 Return ONLY valid JSON:
 {
   "storyComplete": false,
+  "storyLedger": {"exactCrime": "core conflict/crime/goal in Malayalam (fit the chosen genre)", "culpritAndMotive": "opposing force or culprit & why (brief)", "keyEvidence": "decisive proof/truth/turning-point fact (concrete)", "plantedClues": "early details meant to pay off later", "openQuestions": "questions still unanswered (empty when resolved)"},
   "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "directorNote": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
@@ -647,7 +660,7 @@ Return ONLY valid JSON:
       sceneNumber: String(startNum + idx).padStart(2, '0'),
       flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
     }));
-    res.json({ scenes: added, storyComplete: Boolean(part2.storyComplete) });
+    res.json({ scenes: added, storyComplete: Boolean(part2.storyComplete), storyLedger: part2.storyLedger || storyLedger || null });
   } catch (err) {
     console.error('[generate-movie-part2] error:', err.message);
     res.status(500).json({ error: err.message });
