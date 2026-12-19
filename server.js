@@ -292,11 +292,11 @@ async function callAI(prompt, language) {
     }
   }
 
-  // 2. Groq (fast 2-8s if GROQ_API_KEY is set)
+  // 2. Groq (fast 3-8s if GROQ_API_KEY is set; skip 1000-token-capped models and strict json_object rejections)
   if (groqKey) {
-    for (const gModel of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) {
-      const ms = timeLeft(12000);
-      if (ms < 2500) break;
+    for (const gModel of ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b']) {
+      const ms = timeLeft(18000);
+      if (ms < 3000) break;
       try {
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
@@ -305,8 +305,8 @@ async function callAI(prompt, language) {
           body: JSON.stringify({
             model: gModel,
             messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-            max_tokens: 2600,
-            response_format: { type: 'json_object' }
+            max_tokens: 6000,
+            temperature: 0.7
           })
         });
         const data = await response.json();
@@ -562,7 +562,7 @@ Return ONLY valid JSON:
 
 app.post('/api/generate-movie-part2', async (req, res) => {
   try {
-    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 18, language = 'ml' } = req.body || {};
+    const { projectTitle, projectLogline, projectGenre = '', centralPerspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', previousCliffhanger = '', continuityBible = {}, lastScene = 'Scene 10', previousScenesDigest = '', startNum = 11, endNum = 15, language = 'ml' } = req.body || {};
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines — write NATURAL EVERYDAY CONVERSATIONAL MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER put English words, parenthetical emotion tags like (resolute), or non-Malayalam scripts inside spoken dialogue quotes; end every spoken quote with clean punctuation . ? !; put acting/emotion cues in videoPrompt instead)'
       : 'English';
@@ -599,7 +599,7 @@ CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 - NEVER jump to a new location (like a courtroom, police station, hospital, or confrontation) without FIRST clearly establishing in dialogue/action WHY the characters went there, WHO is accused/affected, and WHAT exact evidence or crime caused it.
 - NEVER write empty, vague thriller slogans (like "the truth cannot be hidden" or "if those papers come out") without naming the concrete reality (e.g., forged signature, missing fund, fake land deed, hit-and-run witness, illegal contract, betrayal inside the company).
 - Bridge seamlessly from the exact last action/line of Scene ${startNum - 1} into Scene ${startNum}.
-Now generate the next 6 to 8 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
+Now generate the next 4 to 5 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
 - 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
