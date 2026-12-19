@@ -1041,6 +1041,29 @@ try:
             '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', 'output/Shorts_Teaser_9x16.mp4'
         ], check=True)
         print(f'Generated Peak-Hook 20s 9:16 Shorts Teaser from {teaser_start:.2f}s!')
+
+        # Auto-cut 3 distinct promotional 9:16 Shorts/Reels (Opening Hook, Mid-Twist, Climax Hook)
+        promo_specs = [
+            ('output/Shorts_01_OpeningHook_9x16.mp4', min(8.0, max(0.0, full_dur * 0.05)), 22.0),
+            ('output/Shorts_02_MidTwist_9x16.mp4', max(0.0, full_dur * 0.45), 22.0),
+            ('output/Shorts_03_ClimaxHook_9x16.mp4', max(0.0, full_dur * 0.75), 22.0),
+        ]
+        for out_p, p_start, p_len in promo_specs:
+            if full_dur >= p_start + 10.0:
+                actual_len = min(p_len, max(8.0, full_dur - p_start - 1.0))
+                fo = max(0.5, actual_len - 0.45)
+                try:
+                    subprocess.run([
+                        'ffmpeg', '-y', '-ss', str(round(p_start, 2)), '-t', str(round(actual_len, 2)),
+                        '-i', 'output/Full_Movie_4K.mp4',
+                        '-filter_complex', f'[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[b];[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2,fade=t=in:st=0:d=0.25,fade=t=out:st={fo:.2f}:d=0.45[v]',
+                        '-af', f'afade=t=in:ss=0:d=0.25,afade=t=out:st={fo:.2f}:d=0.45',
+                        '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-crf', '21', '-preset', 'fast', '-pix_fmt', 'yuv420p',
+                        '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out_p
+                    ], check=True)
+                    print(f'Generated Promo Short: {out_p} ({p_start:.1f}s, {actual_len:.1f}s)')
+                except Exception as pe:
+                    print(f'Promo short skipped ({out_p}):', pe)
 except Exception as se:
     print('Shorts Teaser skipped:', se)
 
