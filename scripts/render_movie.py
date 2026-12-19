@@ -530,6 +530,37 @@ if images_only:
     print(f"Images ready (sheets_only={sheets_only}): Scenes {batch_start}..{batch_end}")
     raise SystemExit(0)
 
+def detect_smart_trim(src_path):
+    """Auto-detect leading/trailing dead silence (>0.65s at -42dB) with safe breath margins."""
+    try:
+        total_dur = get_audio_duration(src_path)
+        if not total_dur or total_dur < 3.0:
+            return 0.0, None
+        proc = subprocess.run(
+            ['ffmpeg', '-i', src_path, '-af', 'silencedetect=noise=-42dB:d=0.65', '-f', 'null', '-'],
+            capture_output=True, text=True, timeout=20
+        )
+        log = proc.stderr or ''
+        starts = [float(x) for x in re.findall(r'silence_start:\s*([\d.]+)', log)]
+        ends = [float(x) for x in re.findall(r'silence_end:\s*([\d.]+)', log)]
+        auto_ss = 0.0
+        auto_to = None
+        if starts and ends and starts[0] < 0.25:
+            lead = max(0.0, min(1.8, ends[0] - 0.15))
+            if total_dur - lead >= 2.5:
+                auto_ss = round(lead, 2)
+        if starts:
+            last_s = starts[-1]
+            # Trailing silence extends to near clip end
+            if last_s > auto_ss + 2.5 and (not ends or ends[-1] < last_s or abs(ends[-1] - total_dur) < 0.3):
+                tail = min(total_dur, max(auto_ss + 2.5, last_s + 0.18))
+                if total_dur - tail >= 0.4 and (total_dur - tail) <= 2.2:
+                    auto_to = round(tail, 2)
+        return auto_ss, auto_to
+    except Exception as e:
+        print(f"smart_trim skip ({src_path}): {e}")
+        return 0.0, None
+
 uploaded_map = {}
 if os.path.isdir('uploaded_clips'):
     for fn in sorted(os.listdir('uploaded_clips')):
@@ -558,8 +589,29 @@ for idx, sc in enumerate(scenes):
     if num in uploaded_map:
         src_clip = uploaded_map[num]
         cmd = ['ffmpeg', '-y']
-        if trim_flash:
-            cmd += ['-ss', '1.2']
+        try:
+            man_ss = float(sc.get('trimStart') or 0)
+        except Exception:
+            man_ss = 0.0
+        try:
+            raw_to = sc.get('trimEnd')
+            man_to = float(raw_to) if raw_to not in (None, '', 0, '0') else None
+        except Exception:
+            man_to = None
+        if man_ss > 0 or man_to is not None:
+            use_ss = max(0.0, man_ss)
+            use_to = man_to
+            print(f"Manual trim Scene {num}: start={use_ss}s end={use_to}s")
+        else:
+            auto_ss, auto_to = detect_smart_trim(src_clip)
+            use_ss = max(1.2, auto_ss) if trim_flash else auto_ss
+            use_to = auto_to
+            if use_ss > 0 or use_to is not None:
+                print(f"Auto smart-trim Scene {num}: start={use_ss}s end={use_to}s")
+        if use_ss and use_ss > 0:
+            cmd += ['-ss', str(round(use_ss, 2))]
+        if use_to is not None and use_to > (use_ss or 0) + 0.5:
+            cmd += ['-to', str(round(use_to, 2))]
         vf_clip = 'setpts=PTS-STARTPTS,fps=24,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,drawbox=x=0:y=0:w=1920:h=138:color=black@1:t=fill,drawbox=x=0:y=942:w=1920:h=138:color=black@1:t=fill'
         use_pango_title = False
         title_png_path = 'output/title_overlay.png'
