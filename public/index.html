@@ -2010,6 +2010,28 @@
         btn.textContent = state.lang === 'ml' ? '▶ Continue → Tab 2: പാട്ടും കഥാപാത്രങ്ങളും' : '▶ Continue → Tab 2: Cast & Songs';
         btn.dataset.mode = 'nextTab';
       }
+      let ledgerBox = document.getElementById('story-ledger-box');
+      if (state.storyLedger && typeof state.storyLedger === 'object') {
+        const L = state.storyLedger;
+        if (!ledgerBox) {
+          ledgerBox = document.createElement('details');
+          ledgerBox.id = 'story-ledger-box';
+          ledgerBox.className = 'mt-2 w-full rounded-lg bg-slate-900/90 border border-amber-500/30 px-3 py-2 text-[11px] text-slate-200';
+          bar.appendChild(ledgerBox);
+        }
+        const esc = (t) => String(t || '—').replace(/</g, '&lt;');
+        ledgerBox.innerHTML = `<summary class="cursor-pointer font-bold text-amber-300">🧭 Story Truth Ledger (കഥയുടെ വ്യക്തത ട്രാക്കർ)</summary>
+          <div class="mt-1.5 space-y-1 text-[11px] leading-relaxed">
+            <div><span class="text-slate-400">പ്രധാന പ്രശ്നം / ലക്ഷ്യം:</span> ${esc(L.exactCrime)}</div>
+            <div><span class="text-slate-400">എതിർപ്പ് / കാരണം:</span> ${esc(L.culpritAndMotive)}</div>
+            <div><span class="text-slate-400">നിർണ്ണായക തെളിവ് / സത്യം:</span> ${esc(L.keyEvidence)}</div>
+            <div><span class="text-slate-400">സൂചനകൾ (Payoff):</span> ${esc(L.plantedClues)}</div>
+            <div><span class="text-slate-400">ബാക്കിയുള്ള ചോദ്യങ്ങൾ:</span> ${esc(L.openQuestions)}</div>
+          </div>`;
+        ledgerBox.classList.remove('hidden');
+      } else if (ledgerBox) {
+        ledgerBox.classList.add('hidden');
+      }
       const nextEpBtn = document.getElementById('next-episode-btn');
       if (nextEpBtn) {
         const isSeries = (state.storyFormat || document.getElementById('story-format-select')?.value) === 'series';
@@ -2173,6 +2195,7 @@
             continuityBible: state.continuityBible || {},
             lastScene: (state.scenes || []).slice(-1)[0]?.title || `Scene ${cnt}`,
             previousScenesDigest: (state.scenes || []).slice(-8).map((s, idx) => `#${s.sceneNumber || s.clipNum || (cnt - Math.min(8, cnt) + idx + 1)} [${s.location || ''}]: ${s.title || ''} — ${String(s.dialogue || '').replace(/\s+/g, ' ').slice(0, 140)}`).join('\n'),
+            storyLedger: state.storyLedger || null,
             startNum,
             endNum,
             language: state.lang
@@ -2196,6 +2219,7 @@
           state.scenes.push({ id: `sc-${startNum}-` + Date.now() + '-' + i, ...sc });
         });
         if (data.storyComplete) state.storyComplete = true;
+        if (data.storyLedger && typeof data.storyLedger === 'object') state.storyLedger = data.storyLedger;
         saveState();
         renderAll();
         renderStepwiseBar();
