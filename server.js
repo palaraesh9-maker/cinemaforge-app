@@ -52,6 +52,9 @@ async function getTopTodayTrends(region = 'IN') {
 function repairJsonString(raw) {
   let s = raw
     .replace(/^\uFEFF/, '')
+    .replace(/}\s*(?={)/g, '},')
+    .replace(/]\s*(?=\[)/g, '],')
+    .replace(/(\d|true|false|null|"|}|])\s*\r?\n(\s*"[A-Za-z_][A-Za-z0-9_]*"\s*:)/g, '$1,\n$2')
     .replace(/,\s*([}\]])/g, '$1'); // trailing commas before } or ]
 
   // Escape literal control chars (\n, \r, \t) inside double-quoted strings
@@ -97,7 +100,6 @@ function repairJsonString(raw) {
   return out
     .replace(/}\s*(?={)/g, '},')
     .replace(/]\s*(?=\[)/g, '],')
-    .replace(/(\d|true|false|null|"|}|])\s*\n(\s*"[A-Za-z_][A-Za-z0-9_]*"\s*:)/g, '$1,\n$2')
     .replace(/,\s*([}\]])/g, '$1')
     .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
 }
@@ -252,6 +254,10 @@ Think and direct like a real cinema director on every single response:
   * Script what the SILENT listener's eyes and posture communicate during pauses and after the final word.
 - NO SLOW INTROS — FIRST-SECOND ACTION HOOK:
   * Scene 01 MUST open immediately with decisive human action, tension, or focal gesture in the very first second — NEVER waste 5-6 seconds on empty rooms, windows, or slow establishing scenery.
+- OPTIONAL NARRATOR VOICEOVER (AUTOMATIC, SPARINGLY — ~10-15% OF SCENES ONLY):
+  * On story-opening mystery hooks, major time jumps (e.g., "പിറ്റേന്ന് രാവിലെ..."), or poetic transitions, you MAY automatically add a background narrator line.
+  * NEVER name real actors/celebrities for voices. Always describe exact voice tone in videoPrompt (e.g., "deep calm Malayalam male narrator voiceover" or "soft emotional Malayalam female narrator voiceover").
+  * While a narrator voiceover plays, on-screen characters keep their lips CLOSED and convey emotion through eyes and subtle movement.
 - FOLEY-ONLY AUDIO & EXACT DIALOGUE LOCK (FREE FLOW OPTIMIZATION):
   * Inside every videoPrompt, request realistic foley & room tone ONLY (e.g., teacup placed gently on table, paper rustle, soft footsteps, breath, distant rain) and state "NO background music inside the clip" (the studio adds theatrical BGM in post-production).
   * Clearly assign EXACT SPEAKER -> EXACT VERBATIM Malayalam line (never swap speakers or paraphrase lines).
@@ -622,7 +628,7 @@ CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 Now generate the next 4 to 5 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
-- 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera/voiceover lines.
+- 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera character dialogue (optional atmospheric Narrator Voiceover is allowed sparingly on ~10-15% opening/time-jump/transition scenes — specify tone like "deep calm Malayalam male narrator" or "soft emotional Malayalam female narrator", never celebrity names, while characters keep closed lips).
 - CINEMA SHOT-TO-SHOT FLOW & EYELINE CONTINUITY: Consecutive scenes in the same location MUST flow like real film editing (Wide Establishing -> Medium Two-Shot -> Close-Up Reaction -> Over-the-Shoulder), keeping matching eyelines, light direction, and background props; end each videoPrompt with a smooth natural resting pose/beat so the next clip connects seamlessly without abrupt motion jumps.
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
 - continuityMode ("Ingredients (Character Lock)", "Frames (Exact Joint)", or "Extend (What Happens Next)"), lightingPalette, and negativePrompt on every scene.
