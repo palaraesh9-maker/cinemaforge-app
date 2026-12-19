@@ -481,7 +481,7 @@ app.get('/api/trends/today', async (req, res) => {
 // Generate 40-Scene (8s each = 5m 20s) Google Flow Pro Production Package
 app.post('/api/generate-movie', async (req, res) => {
   try {
-    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '' } = req.body || {};
+    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', audienceLearnings = '' } = req.body || {};
     let pickedTrend = topic;
     let liveTrendsList = [];
 
@@ -492,6 +492,10 @@ app.post('/api/generate-movie', async (req, res) => {
     const targetLang = language === 'ml'
       ? 'Malayalam (USE PURE MALAYALAM UNICODE SCRIPT മലയാളം ONLY for spoken dialogue lines, projectTitle, logline, song lyrics, and youtube.title — use NATURAL EVERYDAY SPOKEN MALAYALAM സംസാരഭാഷ, avoiding stiff bookish/literary Malayalam വടിവത്ത ഭാഷ; NEVER mix English words, parenthetical tags like (resolute), or other scripts inside spoken dialogue; end every spoken quote with clean punctuation . ? !)'
       : 'English';
+
+    const analyticsNote = String(audienceLearnings || '').trim()
+      ? `PREVIOUS CHANNEL WINNERS / YOUTUBE ANALYTICS FEEDBACK (APPLY THIS TO TOPIC, HOOK, PACING & TITLE): "${String(audienceLearnings).trim().slice(0, 500)}".`
+      : '';
 
     const trendContext = pickedTrend
       ? `Use this exact topic: "${pickedTrend}".`
@@ -534,6 +538,7 @@ app.post('/api/generate-movie', async (req, res) => {
 
     const promptPart1 = `You are an Academy-Award-winning world-cinema feature-film director and screenwriter crafting a 100% theatrical movie (whether dialogue is in Malayalam or English): crystal-clear storytelling that audiences follow effortlessly, gripping 3-act cause-and-effect structure, realistic human flaws & emotional depth, ARRI Alexa 65 anamorphic cinematography, and theatrical sound design.
 ${trendContext}
+${analyticsNote}
 ${genreDirective}
 ${perspDirective}
 ${storyFormat === 'series' ? `WEB SERIES MODE (Episode ${episodeNumber}${seriesName ? ` of "${seriesName}"` : ''}): Design recurring lead characters and an overarching multi-episode mystery/conflict so Episode ${episodeNumber} can end on a thrilling cliffhanger without resolving the whole series.` : 'STANDALONE MOVIE MODE: Design a complete self-contained story.'}
