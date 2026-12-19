@@ -95,6 +95,9 @@ function repairJsonString(raw) {
     }
   }
   return out
+    .replace(/}\s*(?={)/g, '},')
+    .replace(/]\s*(?=\[)/g, '],')
+    .replace(/(\d|true|false|null|"|}|])\s*\n(\s*"[A-Za-z_][A-Za-z0-9_]*"\s*:)/g, '$1,\n$2')
     .replace(/,\s*([}\]])/g, '$1')
     .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
 }
@@ -325,7 +328,11 @@ async function callAI(prompt, language) {
           errors.push(`Groq(${gModel}): ${msg}`);
           break;
         } catch (err) {
-          errors.push(`Groq(${gModel}): ${err.name === 'TimeoutError' ? 'Timed out' : err.message}`);
+          const em = err.name === 'TimeoutError' ? 'Timed out' : err.message;
+          errors.push(`Groq(${gModel}): ${em}`);
+          if (/JSON|Unexpected token|Expected /i.test(em) && attempt === 0 && timeLeft(8000) >= 6000) {
+            continue;
+          }
           break;
         }
       }
