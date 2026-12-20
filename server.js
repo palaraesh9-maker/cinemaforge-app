@@ -558,7 +558,7 @@ Return ONLY valid JSON:
   "centralPerspective": "string",
   "projectLogline": "string",
   "continuityBible": {
-    "characters": [{"name": "string", "sheetName": "string", "role": "string", "appearance": "string", "outfit": "string", "voiceProfile": "string", "sheetPrompt": "string", "wardrobeSwapPrompt": "string"}],
+    "characters": [{"name": "string", "sheetName": "string", "role": "string", "appearance": "string", "outfit": "string", "voiceProfile": "string", "sheetPrompt": "MUST start with exact South Indian Kerala gender, age, facial features, and FULL MODEST CLOTHING (shirt/kurti/saree/trousers) before poses; strictly NO bare back/nudity", "wardrobeSwapPrompt": "string"}],
     "locations": [{"name": "string", "visualStyle": "string", "refPrompt": "string"}],
     "props": [{"name": "string", "refPrompt": "string"}]
   },
@@ -624,6 +624,7 @@ REAL-CINEMA TEXTURE (ROMANCE, ACTION, EMOTIONS BY GENRE): Like a real theatrical
 - Mid-to-Late Turning Points: Deep emotional vulnerability (heartbreak/sacrifice) + high-stakes action, chase, or dramatic showdown.
 - Climax & Catharsis (Final scenes): Gripping climax uniting action & emotion, heartfelt resolution of relationships, and End Credits.
 Express emotions visually in videoPrompt (glistening tears, warm eye contact, tense breathing, dynamic grounded action choreography) without adding parenthetical tags inside spoken dialogue.
+MODEST & ACCURATE CHARACTER LOOK (ALWAYS state exact South Indian Kerala gender, age, hair, and full modest clothing in every character sheet & scene — NEVER bare back/nudity).
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 STORY TRUTH LEDGER (MASTER SCREENPLAY COMPASS — NEVER CONTRADICT):
 ${storyLedger ? JSON.stringify(storyLedger).slice(0, 900) : 'NOT CREATED YET — define concrete exactCrime, culpritAndMotive, keyEvidence, plantedClues, and openQuestions in THIS batch!'}
