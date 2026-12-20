@@ -417,7 +417,21 @@ if not images_only or batch_start <= 1:
     for i, ch in enumerate(bible.get('characters', [])[:6]):
         p = f"output/reference_images/00A_Char_{i+1:02d}.png"
         if sheets_only or not (images_only and os.path.exists(p) and os.path.getsize(p) > 60000):
-            prompt = ch.get('sheetPrompt') or f"3-panel character reference sheet on plain neutral background, front view, back view, and one close-up face portrait of {ch.get('name', 'Character')}: {ch.get('appearance', '')}, {ch.get('outfit', '')}"
+            c_name = str(ch.get('name', 'Character')).strip()
+            c_app = str(ch.get('appearance', '')).strip()
+            c_out = str(ch.get('outfit', '')).strip()
+            c_sheet = str(ch.get('sheetPrompt', '')).strip()
+            region_hint = 'South Indian Kerala' if lang == 'ml' else 'realistic cinema'
+            safe_pose = c_sheet if (c_sheet and len(c_sheet) < 220) else 'standing relaxed, neutral expression'
+            prompt = (
+                f"Photorealistic {region_hint} film character reference turnaround sheet on a plain neutral light-grey studio background, "
+                f"showing exact same person in front view, back view, and close-up face portrait. "
+                f"CHARACTER: {c_app or c_name}. "
+                f"CLOTHING (EXACT, FULLY CLOTHED IN ALL VIEWS): {c_out or 'modest everyday Indian casual shirt/kurti and trousers/mundu'}. "
+                f"POSE: {safe_pose}. "
+                f"Consistent face, age, gender, skin tone, hair, and outfit across all panels. "
+                f"Strictly fully clothed modest attire, NO bare back, NO shirtless, NO tank top, NO nudity, NO NSFW, NO text, NO watermark."
+            )
             fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
         ref_files.append(p)
 
