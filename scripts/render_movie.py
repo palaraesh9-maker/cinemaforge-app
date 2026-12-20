@@ -460,13 +460,13 @@ if not images_only or batch_start <= 1:
                 eng_out = default_out
             if is_female and not is_male:
                 prompt = (
-                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala woman, waist-up front view looking calmly at camera. "
+                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala woman, centered head-and-shoulders close-up portrait, full face and entire head clearly visible with comfortable headroom above the hair, looking straight at camera. "
                     f"Details: {eng_app}. Wearing modest fully covered {eng_out}. "
                     f"Only one woman in frame, realistic Kerala facial features, natural hair, plain neutral grey studio background, soft 35mm cinema lighting, sharp focus."
                 )
             else:
                 prompt = (
-                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala man, clean natural masculine face, waist-up front view looking calmly at camera. "
+                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala man, clean natural masculine face, centered head-and-shoulders close-up portrait, full face and entire head clearly visible with comfortable headroom above the hair, looking straight at camera. "
                     f"Details: {eng_app}. Wearing fully covered {eng_out}. "
                     f"Only one man in frame, realistic Kerala masculine features, plain neutral grey studio background, soft 35mm cinema lighting, sharp focus."
                 )
