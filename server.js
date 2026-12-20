@@ -558,9 +558,9 @@ Return ONLY valid JSON:
   "centralPerspective": "string",
   "projectLogline": "string",
   "continuityBible": {
-    "characters": [{"name": "string", "sheetName": "string", "role": "string", "appearance": "string", "outfit": "string", "voiceProfile": "string", "sheetPrompt": "MUST start with exact South Indian Kerala gender, age, facial features, and FULL MODEST CLOTHING (shirt/kurti/saree/trousers) before poses; strictly NO bare back/nudity", "wardrobeSwapPrompt": "string"}],
-    "locations": [{"name": "string", "visualStyle": "string", "refPrompt": "string"}],
-    "props": [{"name": "string", "refPrompt": "string"}]
+    "characters": [{"name": "string", "sheetName": "string", "gender": "male or female (exact)", "role": "string", "appearance": "ENGLISH ONLY: exact age matching story role, South Indian Kerala face, skin tone, hair, beard/glasses/build", "outfit": "ENGLISH ONLY: exact modest everyday clothing colors & fabric matching character's job/status in the story", "voiceProfile": "string", "sheetPrompt": "ENGLISH ONLY: complete visual blueprint matching the story — exact South Indian Kerala gender, age, facial features, expression, and full modest clothing", "wardrobeSwapPrompt": "string"}],
+    "locations": [{"name": "string", "visualStyle": "ENGLISH ONLY: authentic Kerala architecture, lighting, weather & time of day matching the story", "refPrompt": "ENGLISH ONLY: complete 16:9 empty Kerala location visual matching the story mood, props, lighting, and era; NO foreign text or signs"}],
+    "props": [{"name": "string", "refPrompt": "ENGLISH ONLY: exact authentic South Indian/Kerala object matching the story — specify material, color, age, condition, and era; strictly NO Chinese/Japanese/random gibberish text (keep papers/tickets closed or blank/faint weathered lines)"}]
   },
   "songs": [{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "musicStylePrompt": "string", "lyrics": "string"}],
   "youtube": {"title": "string", "tags": "string", "thumbnailConcept": "string"}
