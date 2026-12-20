@@ -2966,6 +2966,8 @@
         return {
           label: c.name || `Character ${i+1}`,
           role: 'Character',
+          charIdx: i,
+          gender: c.gender || '',
           file: `00A_Char_${String(i+1).padStart(2,'0')}.png`,
           prompt: `${full}, ARRI Alexa 65, photorealistic 8k, no text, no watermark`
         };
@@ -2982,7 +2984,12 @@
       const cardsHtml = items.length ? items.map((it, idx) => `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
           <p class="text-xs font-bold text-amber-300 truncate">${it.label} <span class="text-slate-500 font-normal">(${it.role})</span></p>
-          <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-32 object-cover rounded border border-slate-800" alt="${it.label}" />
+          <img src="/api/ref-image/${it.file}?t=${cb}" onerror="this.style.display='none';" class="w-full h-36 object-cover object-top rounded border border-slate-800" alt="${it.label}" />
+          ${it.role === 'Character' ? `<select onchange="state.continuityBible.characters[${it.charIdx}].gender=this.value;saveState();showToast('Gender saved — tap Generate to apply!');" class="w-full rounded bg-slate-900 border border-amber-500/40 px-2 py-1 text-[11px] font-semibold text-amber-200 focus:outline-none">
+            <option value="" ${!it.gender ? 'selected' : ''}>🤖 Gender: Auto</option>
+            <option value="male" ${it.gender === 'male' ? 'selected' : ''}>👨 ആൺ (Male)</option>
+            <option value="female" ${it.gender === 'female' ? 'selected' : ''}>👩 പെൺ (Female)</option>
+          </select>` : ''}
           <pre class="text-[10px] text-slate-300 bg-slate-900 border border-slate-800 rounded p-2 max-h-20 overflow-y-auto whitespace-pre-wrap">${it.prompt.replace(/</g, '&lt;')}</pre>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" onclick="copyText(window._castItemPrompts[${idx}]||'');showToast('Prompt copied!');" class="flex-1 text-center py-1.5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">📋 Copy Prompt</button>
