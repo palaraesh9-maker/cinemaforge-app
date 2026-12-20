@@ -451,13 +451,26 @@ if not images_only or batch_start <= 1:
             clean_out = c_out if c_out else default_out
             # SINGLE centered portrait (NO split 3-panel turnaround — free generators split faces & mix genders; Flow/Muse work 10x better with ONE clean portrait!)
             # ZERO negative buzzwords like 'bare back', 'tank top', 'shirtless', or 'nudity' in positive prompt.
-            prompt = (
-                f"Single centered photorealistic cinema portrait of {who_lbl}, waist-up front view looking calmly at camera. "
-                f"Details: {c_app or c_name}. "
-                f"Wearing fully covered {clean_out}. "
-                f"Only one person in frame, natural South Indian skin tone and realistic facial features, "
-                f"plain soft neutral grey studio background, soft natural 35mm cinema lighting, sharp focus."
-            )
+            # Strip Malayalam script from English image prompt so Flux/Pollinations never hallucinates wrong gender/bindis
+            eng_app = re.sub(r'[\u0D00-\u0D7F]+', ' ', c_app).strip(' ,;:-')
+            eng_out = re.sub(r'[\u0D00-\u0D7F]+', ' ', clean_out).strip(' ,;:-')
+            if not eng_app:
+                eng_app = 'realistic everyday South Indian facial features'
+            if not eng_out:
+                eng_out = default_out
+            if is_female and not is_male:
+                prompt = (
+                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala woman, waist-up front view looking calmly at camera. "
+                    f"Details: {eng_app}. Wearing modest fully covered {eng_out}. "
+                    f"Only one woman in frame, realistic Kerala facial features, natural hair, plain neutral grey studio background, soft 35mm cinema lighting, sharp focus."
+                )
+            else:
+                prompt = (
+                    f"Single centered photorealistic cinema portrait of ONE adult South Indian Kerala man, clean natural masculine face, waist-up front view looking calmly at camera. "
+                    f"Details: {eng_app}. Wearing fully covered {eng_out}. "
+                    f"Only one man in frame, realistic Kerala masculine features, plain neutral grey studio background, soft 35mm cinema lighting, sharp focus."
+                )
+            print(f"[CHAR_REF] {c_name} (c_gen={c_gen!r}) -> {'FEMALE' if (is_female and not is_male) else 'MALE'}")
             fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
         ref_files.append(p)
 
