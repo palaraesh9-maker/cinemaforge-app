@@ -16,7 +16,8 @@
         "outfit": "വെളുത്ത ലിനൻ ഷർട്ട്, കറുത്ത ജീൻസ്, കൈവശം പഴയ ലെതർ ബാഗ്",
         "voiceProfile": "Deep, resonant Malayalam male voice with slight husky timbre, measured pacing, occasional reflective pauses.",
         "sheetPrompt": "Front view: full body standing, shoulders relaxed, hands in pockets; Back view: profile showing a small scar on left shoulder blade, backpack slung; Close-up face: intense dark eyes, slight furrowed brow, subtle smile after a pause.",
-        "wardrobeSwapPrompt": "Swap to a faded grey kurta with rolled-up sleeves and worn leather sandals for night scenes inside the hostel."
+        "wardrobeSwapPrompt": "Swap to a faded grey kurta with rolled-up sleeves and worn leather sandals for night scenes inside the hostel.",
+        "gender": "male"
       },
       {
         "name": "മിന്മിനി രാവു",
@@ -26,7 +27,8 @@
         "outfit": "പിങ്ക് സിൽക്ക് സാരീ, വെള്ളി ആങ്കിൾ ബെൽറ്റോടെ, കൈവശം പഴയ തൊപ്പി (ബുക്ക്‌മാർക്ക്) നിറഞ്ഞ ബാഗ്",
         "voiceProfile": "Warm, expressive Malayalam female voice with melodic intonation, natural breath pauses, hint of playful sarcasm.",
         "sheetPrompt": "Front view: standing beside a wooden bookshelf, hands gently holding an ancient manuscript; Back view: showing a small tattoo of a lotus on the lower back; Close-up face: soft smile, eyes darting left-right, a brief lingering pause before speaking.",
-        "wardrobeSwapPrompt": "Switch to a simple white cotton kurti with a navy shawl for the midnight library investigation scenes."
+        "wardrobeSwapPrompt": "Switch to a simple white cotton kurti with a navy shawl for the midnight library investigation scenes.",
+        "gender": "female"
       },
       {
         "name": "ശോഭന്‍ ശിവകുമാര്‍",
@@ -36,7 +38,8 @@
         "outfit": "മഞ്ഞ നിറത്തിലുള്ള ട്രാക്ക് യൂണിഫോം, കറുത്ത ബൂട്ട്, കൈവശം പഴയ ലോഹം താക്കോൽ",
         "voiceProfile": "Gravelly Malayalam male voice, authoritative yet with underlying melancholy, crisp articulation.",
         "sheetPrompt": "Front view: leaning against a rusted rail, arms crossed; Back view: showing a worn-out badge on the back of his jacket; Close-up face: narrowed eyes, a fleeting smirk before a serious tone.",
-        "wardrobeSwapPrompt": "Change to a dark navy coat with a high collar for the climax at the abandoned platform."
+        "wardrobeSwapPrompt": "Change to a dark navy coat with a high collar for the climax at the abandoned platform.",
+        "gender": "male"
       }
     ],
     "locations": [
