@@ -420,17 +420,31 @@ if not images_only or batch_start <= 1:
             c_name = str(ch.get('name', 'Character')).strip()
             c_app = str(ch.get('appearance', '')).strip()
             c_out = str(ch.get('outfit', '')).strip()
-            c_sheet = str(ch.get('sheetPrompt', '')).strip()
+            low_app = f"{c_app} {c_out}".lower()
+            is_female = any(w in low_app for w in ['woman', 'female', 'girl', 'lady', 'saree', 'kurti', 'churidar', 'salwar', 'blouse', 'mother', 'sister', 'wife', 'daughter', 'she ', 'her '])
+            is_male = any(w in low_app for w in ['man', 'male', 'boy', 'gentleman', 'beard', 'mustache', 'moustache', 'mundu', 'father', 'brother', 'husband', 'son', 'he ', 'his '])
+            # Fallback to common Malayalam/Indian male endings if appearance omits gender
+            if not is_female and not is_male:
+                if any(k in c_name for k in ['വിജയ്', 'ശോഭൻ', 'രാജ്', 'അനിൽ', 'സുരേഷ്', 'മനോജ്', 'വിനോദ്', 'കൃഷ്ണൻ', 'അരുൺ', 'രവി', 'പ്രകാശ്', 'ദിനേശ്', 'സന്തോഷ്', 'ജോൺ', 'ജോസഫ്', 'അലക്സ്', 'ൻ']):
+                    is_male = True
+                elif any(k in c_name for k in ['മിന്നി', 'ലക്ഷ്മി', 'രമ', 'സീത', 'മായ', 'അനിത', 'പ്രിയ', 'കവിത', 'രശ്മി', 'ദിവ്യ', 'സ്നേഹ', 'നിത്യ', 'അമ്മ', 'ദേവി']):
+                    is_female = True
             region_hint = 'South Indian Kerala' if lang == 'ml' else 'realistic cinema'
-            safe_pose = c_sheet if (c_sheet and len(c_sheet) < 220) else 'standing relaxed, neutral expression'
+            if is_female and not is_male:
+                who_lbl = f"ONE {region_hint} woman"
+                default_out = "modest cotton salwar kameez with dupatta"
+            else:
+                who_lbl = f"ONE {region_hint} man"
+                default_out = "collared casual button-down cotton shirt and trousers"
+            clean_out = c_out if c_out else default_out
+            # SINGLE centered portrait (NO split 3-panel turnaround — free generators split faces & mix genders; Flow/Muse work 10x better with ONE clean portrait!)
+            # ZERO negative buzzwords like 'bare back', 'tank top', 'shirtless', or 'nudity' in positive prompt.
             prompt = (
-                f"Photorealistic {region_hint} film character reference turnaround sheet on a plain neutral light-grey studio background, "
-                f"showing exact same person in front view, back view, and close-up face portrait. "
-                f"CHARACTER: {c_app or c_name}. "
-                f"CLOTHING (EXACT, FULLY CLOTHED IN ALL VIEWS): {c_out or 'modest everyday Indian casual shirt/kurti and trousers/mundu'}. "
-                f"POSE: {safe_pose}. "
-                f"Consistent face, age, gender, skin tone, hair, and outfit across all panels. "
-                f"Strictly fully clothed modest attire, NO bare back, NO shirtless, NO tank top, NO nudity, NO NSFW, NO text, NO watermark."
+                f"Single centered photorealistic cinema portrait of {who_lbl}, waist-up front view looking calmly at camera. "
+                f"Details: {c_app or c_name}. "
+                f"Wearing fully covered {clean_out}. "
+                f"Only one person in frame, natural South Indian skin tone and realistic facial features, "
+                f"plain soft neutral grey studio background, soft natural 35mm cinema lighting, sharp focus."
             )
             fetch_scene_image(prompt, p, 100 + i, ch.get('name', 'Character'))
         ref_files.append(p)
