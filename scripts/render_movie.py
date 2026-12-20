@@ -420,15 +420,27 @@ if not images_only or batch_start <= 1:
             c_name = str(ch.get('name', 'Character')).strip()
             c_app = str(ch.get('appearance', '')).strip()
             c_out = str(ch.get('outfit', '')).strip()
+            c_gen = str(ch.get('gender', '')).strip().lower()
             low_app = f"{c_app} {c_out}".lower()
-            is_female = any(w in low_app for w in ['woman', 'female', 'girl', 'lady', 'saree', 'kurti', 'churidar', 'salwar', 'blouse', 'mother', 'sister', 'wife', 'daughter', 'she ', 'her '])
-            is_male = any(w in low_app for w in ['man', 'male', 'boy', 'gentleman', 'beard', 'mustache', 'moustache', 'mundu', 'father', 'brother', 'husband', 'son', 'he ', 'his '])
-            # Fallback to common Malayalam/Indian male endings if appearance omits gender
-            if not is_female and not is_male:
-                if any(k in c_name for k in ['വിജയ്', 'ശോഭൻ', 'രാജ്', 'അനിൽ', 'സുരേഷ്', 'മനോജ്', 'വിനോദ്', 'കൃഷ്ണൻ', 'അരുൺ', 'രവി', 'പ്രകാശ്', 'ദിനേശ്', 'സന്തോഷ്', 'ജോൺ', 'ജോസഫ്', 'അലക്സ്', 'ൻ']):
-                    is_male = True
-                elif any(k in c_name for k in ['മിന്നി', 'ലക്ഷ്മി', 'രമ', 'സീത', 'മായ', 'അനിത', 'പ്രിയ', 'കവിത', 'രശ്മി', 'ദിവ്യ', 'സ്നേഹ', 'നിത്യ', 'അമ്മ', 'ദേവി']):
-                    is_female = True
+            # Use strict word-boundary regex so 'woman' never triggers 'man', 'the' never triggers 'he', 'person' never triggers 'son'!
+            is_female = bool(re.search(r'\b(woman|women|female|girl|lady|saree|sari|kurti|churidar|salwar|dupatta|blouse|lehenga|skirt|mother|sister|wife|daughter|actress|she|her|hers|bindi|bangles)\b', low_app))
+            is_male = bool(re.search(r'\b(man|men|male|boy|gentleman|beard|bearded|mustache|moustache|stubble|mundu|veshti|lungi|father|brother|husband|son|actor|he|him|his)\b', low_app))
+            # Malayalam gender keywords in appearance/outfit
+            if not is_female and any(w in f"{c_app} {c_out}" for w in ['സ്ത്രീ', 'യുവതി', 'പെൺകുട്ടി', 'പെണ്ണ്', 'ഭാര്യ', 'മകൾ', 'അമ്മ', 'സഹോദരി', 'സാരി', 'ചുരിദാർ', 'കുർത്തി', 'പട്ടുപാവാട', 'അവൾ', 'പൊട്ട്', 'വള', 'മുടി പിന്നി']):
+                is_female = True
+            if not is_male and any(w in f"{c_app} {c_out}" for w in ['പുരുഷൻ', 'യുവാവ്', 'ചെറുപ്പക്കാരൻ', 'അച്ഛൻ', 'മകൻ', 'സഹോദരൻ', 'ഭർത്താവ്', 'മുണ്ട്', 'താടി', 'മീശ', 'അവൻ']):
+                is_male = True
+            # Explicit gender field override
+            if c_gen in ('female', 'f', 'woman'):
+                is_female, is_male = True, False
+            elif c_gen in ('male', 'm', 'man'):
+                is_female, is_male = False, True
+            # Fallback to name cues if both or neither matched
+            if is_female == is_male:
+                if any(k in c_name for k in ['മിന്നി', 'മിനി', 'ലക്ഷ്മി', 'രമ', 'സീത', 'മായ', 'അനിത', 'പ്രിയ', 'കവിത', 'രശ്മി', 'ദിവ്യ', 'സ്നേഹ', 'നിത്യ', 'അമ്മ', 'ദേവി', 'നന്ദിനി', 'മീര', 'കാവ്യ', 'അഞ്ജലി', 'ഗൗരി', 'രേഖ', 'സുജാത', 'വനിത', 'ജ്യോതി', 'രേവതി', 'ശാരദ', 'പാർവതി', 'സന്ധ്യ', 'ഉഷ', 'ലീല', 'മാല', 'രാധ']):
+                    is_female, is_male = True, False
+                elif any(k in c_name for k in ['വിജയ്', 'ശോഭൻ', 'രാജ്', 'അനിൽ', 'സുരേഷ്', 'മനോജ്', 'വിനോദ്', 'കൃഷ്ണൻ', 'അരുൺ', 'രവി', 'പ്രകാശ്', 'ദിനേശ്', 'സന്തോഷ്', 'ജോൺ', 'ജോസഫ്', 'അലക്സ്', 'മോഹൻ', 'രാജേഷ്', 'വിവേക്', 'ഗോപാൽ', 'ൻ']):
+                    is_female, is_male = False, True
             region_hint = 'South Indian Kerala' if lang == 'ml' else 'realistic cinema'
             if is_female and not is_male:
                 who_lbl = f"ONE {region_hint} woman"
