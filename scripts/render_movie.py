@@ -552,7 +552,7 @@ if images_only:
                 num = str(sc.get('clipNum') or f"{idx + 1:02d}").zfill(2)
                 title = sc.get('title', f'Scene {num}')
                 frame_path = f"output/reference_images/{num}_ref.png"
-                is_bookend = idx == len(scenes) - 1 or 'end credit' in title.lower()
+                is_bookend = idx == 0 or idx == len(scenes) - 1 or 'end credit' in title.lower()
                 if is_bookend:
                     ep_tag = f"EPISODE {job.get('episodeNumber', 1)}  •  " if job.get('storyFormat') == 'series' else ''
                     sub = f"{ep_tag}{job.get('projectGenre', '')}" if idx == 0 else 'CinemaForge Studio'
