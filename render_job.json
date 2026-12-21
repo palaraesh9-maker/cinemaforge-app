@@ -1,8 +1,9 @@
 {
   "imagesOnly": true,
-  "sheetsOnly": true,
+  "forceRegen": false,
+  "gridMode": false,
   "batchStart": 1,
-  "batchEnd": 1,
+  "batchEnd": 10,
   "language": "ml",
   "projectTitle": "രാത്രി ഹോസ്റ്റലിലെ നിഴലുകൾ",
   "projectGenre": "മിസ്റ്ററി ത്രില്ലർ, ഫോക്‌ലോർ സൂപ്പർനാചുറൽ",
