@@ -1,6 +1,6 @@
 {
   "imagesOnly": true,
-  "forceRegen": false,
+  "forceRegen": true,
   "gridMode": false,
   "batchStart": 1,
   "batchEnd": 10,
