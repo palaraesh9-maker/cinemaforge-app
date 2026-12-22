@@ -3469,8 +3469,23 @@
             if (window._lastFrameUrls[num]) URL.revokeObjectURL(window._lastFrameUrls[num]);
             const objUrl = URL.createObjectURL(blob);
             window._lastFrameUrls[num] = objUrl;
+            const currSc = state.scenes?.[idx] || {};
             const nextSc = state.scenes?.[idx + 1];
-            if (nextSc) {
+            // Check if current scene script & dialogue are already COMPLETE before carrying last frame into next scene
+            const _dlg = String(currSc.dialogue || '').trim().replace(/["'”’]+$/, '').trim();
+            const _endsClean = !_dlg || (/[.?!।]$/.test(_dlg) && !/(\.\.\.|…|[-—–,])$/.test(_dlg));
+            const _sameLoc = String(currSc.location || '').trim() && String(currSc.location || '').trim().toLowerCase() === String(nextSc?.location || '').trim().toLowerCase();
+            const _needsJoint = /frames|extend/i.test(String(nextSc?.continuityMode || ''));
+            const _skipCarry = Boolean(nextSc && _endsClean && !_sameLoc && !_needsJoint);
+            if (_skipCarry) {
+              const a = document.createElement('a');
+              a.href = objUrl;
+              a.download = `scene_${num}_last_frame.png`;
+              a.click();
+              showToast(state.lang === 'ml'
+                ? `ℹ️ Scene ${num}-ന്റെ ഡയലോഗും സ്ക്രിപ്റ്റും പൂർണ്ണമാണ് — അടുത്ത സീനിന്റെ റഫറൻസ് ഇമേജ് മാറ്റിയില്ല (ഫ്രെയിം ഡൗൺലോഡ് ചെയ്തു).`
+                : `ℹ️ Scene ${num} script & dialogue are complete — next scene reference kept unchanged.`);
+            } else if (nextSc) {
               const nextNum = getClipNum(nextSc, idx + 1);
               window._refPreviewOverrides[nextNum] = { url: objUrl, fromNum: num };
               try {
@@ -3486,6 +3501,46 @@
               }
               if (typeof renderBatchUI === 'function') renderBatchUI();
               if (typeof renderFlowQueue === 'function') renderFlowQueue();
+              // Auto-adapt next scene prompt to seamlessly match this EXACT last frame (non-blocking, preserves story & dialogue)
+              try {
+                showToast(state.lang === 'ml'
+                  ? `✨ അവസാന ഫ്രെയിം നോക്കി Scene ${nextNum} തനിയെ അപ്‌ഡേറ്റ് ചെയ്യുന്നു...`
+                  : `✨ Adapting Scene ${nextNum} from last frame...`);
+                const b64 = await new Promise((resolve) => {
+                  const fr = new FileReader();
+                  fr.onload = () => resolve(String(fr.result || '').split(',')[1] || '');
+                  fr.onerror = () => resolve('');
+                  fr.readAsDataURL(blob);
+                });
+                const prevSc = state.scenes?.[idx] || {};
+                const ar = await fetch('/api/adapt-scene-from-frame', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    imageBase64: b64,
+                    mimeType: 'image/png',
+                    prevScene: { sceneNumber: num, title: prevSc.title, location: prevSc.location, dialogue: prevSc.dialogue },
+                    nextScene: { title: nextSc.title, location: nextSc.location, dialogue: nextSc.dialogue, videoPrompt: nextSc.videoPrompt, directorNote: nextSc.directorNote },
+                    storyLedger: state.storyLedger || null,
+                    projectTitle: state.projectTitle || '',
+                    language: state.lang || 'ml'
+                  })
+                });
+                if (ar.ok) {
+                  const ad = await ar.json();
+                  if (ad.videoPrompt) nextSc.videoPrompt = ad.videoPrompt;
+                  if (ad.imagePrompt) nextSc.imagePrompt = ad.imagePrompt;
+                  if (ad.directorNote) nextSc.directorNote = ad.directorNote;
+                  if (ad.wardrobe) nextSc.wardrobe = ad.wardrobe;
+                  nextSc.continuityMode = 'Frames (Exact Joint)';
+                  saveState();
+                  if (typeof renderBatchUI === 'function') renderBatchUI();
+                  if (typeof renderFlowQueue === 'function') renderFlowQueue();
+                  showToast(state.lang === 'ml'
+                    ? `✅ Scene ${nextNum} അവസാന ഫ്രെയിം അനുസരിച്ച് സ്വയം മാറ്റി അപ്‌ഡേറ്റ് ചെയ്തു!`
+                    : `✅ Scene ${nextNum} auto-adapted to match last frame!`);
+                }
+              } catch (_) {}
             } else {
               const a = document.createElement('a');
               a.href = objUrl;
