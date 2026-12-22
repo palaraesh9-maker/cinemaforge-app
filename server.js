@@ -673,6 +673,56 @@ Return ONLY valid JSON:
   }
 });
 
+app.post('/api/adapt-scene-from-frame', async (req, res) => {
+  try {
+    const { imageBase64, mimeType = 'image/png', prevScene = {}, nextScene = {}, storyLedger = null, projectTitle = '', language = 'ml' } = req.body || {};
+    if (!nextScene || !nextScene.title) return res.status(400).json({ error: 'Missing nextScene data.' });
+    const prompt = `You are a master film continuity director.
+The attached image is the EXACT LAST FRAME of the previous scene (Scene ${prevScene.sceneNumber || ''}: "${prevScene.title || ''}").
+Using that EXACT visual frame (character positions, posture, clothing, held props, lighting, camera angle, background) as the STARTING POINT, seamlessly adapt the NEXT scene so it continues in ONE uninterrupted theatrical flow WITHOUT losing story value, emotion, or plot progression.
+Movie: "${projectTitle}"
+Story Truth Ledger: ${storyLedger ? JSON.stringify(storyLedger).slice(0, 700) : 'Maintain existing plot'}
+NEXT SCENE TO ADAPT:
+- Title: ${nextScene.title || ''}
+- Location: ${nextScene.location || ''}
+- Original Dialogue (KEEP meaning & natural Malayalam): ${nextScene.dialogue || ''}
+- Original Video Prompt: ${nextScene.videoPrompt || ''}
+- Original Director Note: ${nextScene.directorNote || ''}
+RULES:
+- Start videoPrompt from the EXACT visual state visible in the attached last frame (do NOT reset positions, outfits, or held props).
+- Keep dialogue natural and faithful to the story beat (only adjust phrasing if needed for smooth handoff; language=${language === 'ml' ? 'PURE MALAYALAM UNICODE' : 'English'}).
+- Keep imagePrompt/videoPrompt in English with "natural 8-second motion, zero rotation, one continuous shot, no background music inside clip, strictly NO on-screen text".
+Return ONLY valid JSON:
+{"imagePrompt": "string", "videoPrompt": "string", "directorNote": "string", "wardrobe": "string"}`;
+
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (geminiKey && imageBase64) {
+      for (const gMod of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${gMod}:generateContent?key=${geminiKey}`;
+          const r = await fetch(url, {
+            method: 'POST',
+            signal: AbortSignal.timeout(22000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.5 }
+            })
+          });
+          const data = await r.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (r.ok && text) return res.json({ ...extractJson(text), mode: 'vision' });
+        } catch (_) {}
+      }
+    }
+    // Text-only fallback if Gemini Vision is momentarily busy/missing
+    const out = await callAI(prompt, language);
+    res.json({ ...out, mode: 'text-fallback' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/analyze-character-image', async (req, res) => {
   try {
     const { imageBase64, mimeType = 'image/jpeg', characterName = '', sheetName = '' } = req.body || {};
