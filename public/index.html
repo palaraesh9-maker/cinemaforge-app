@@ -99,6 +99,11 @@
           </button>
         </div>
         <div id="live-trends-list" class="flex flex-wrap gap-2"></div>
+
+        <div class="bg-sky-950/30 border border-sky-500/40 rounded-xl p-3">
+          <label for="custom-story-input" class="block text-xs font-semibold text-sky-300 mb-1">✍️ എന്റെ സ്വന്തം കഥ / ആശയം (My Own Story or Idea — Optional)</label>
+          <textarea id="custom-story-input" rows="3" placeholder="നിങ്ങളുടെ സ്വന്തം കഥ, സംഭവവിവരണം, കഥാപാത്രങ്ങളുടെ പേര്, അല്ലെങ്കിൽ ഒരു ആശയം ഇവിടെ മലയാളത്തിലോ ഇംഗ്ലീഷിലോ എഴുതി/പേസ്റ്റ് ചെയ്യുക. ഇത് പൂരിപ്പിച്ചാൽ YouTube ട്രെൻഡിന് പകരം നിങ്ങളുടെ കഥ തന്നെ സിനിമ / വെബ് സീരീസ് ആക്കി മാറ്റും!" class="w-full rounded-lg bg-slate-950 border border-sky-500/40 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"></textarea>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label for="primary-genre-select" class="block text-[11px] font-semibold text-amber-300 mb-1">🎬 പ്രധാന പ്രമേയം (Primary Genre)</label>
@@ -2118,7 +2123,8 @@
             storyFormat: document.getElementById('story-format-select')?.value || 'movie',
             episodeNumber: Number(document.getElementById('series-episode-num')?.value || 1),
             seriesName: document.getElementById('series-name-input')?.value?.trim() || '',
-            audienceLearnings: (document.getElementById('yt-audience-learnings')?.value || localStorage.getItem('cinemaforge_audience_learnings') || '').trim()
+            audienceLearnings: (document.getElementById('yt-audience-learnings')?.value || localStorage.getItem('cinemaforge_audience_learnings') || '').trim(),
+            customStory: (document.getElementById('custom-story-input')?.value || '').trim()
           })
         });
         clearTimeout(timer);
