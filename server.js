@@ -317,14 +317,19 @@ async function callAI(prompt, language) {
             body: JSON.stringify({
               model: gModel,
               messages: [{ role: 'system', content: DIRECTOR_SYSTEM_ROLE }, { role: 'user', content: prompt }],
-              max_tokens: 2600,
+              max_tokens: 3800,
+              reasoning_effort: 'low',
               temperature: 0.7
             })
           });
           const data = await response.json();
           const content = data.choices?.[0]?.message?.content;
+          const finishReason = data.choices?.[0]?.finish_reason || '';
           if (response.ok && content && content.trim()) return extractJson(content);
-          const msg = data.error?.message || String(response.status);
+          if (response.ok && (!content || !content.trim()) && attempt === 0 && timeLeft(8000) >= 6000) {
+            continue;
+          }
+          const msg = data.error?.message || (response.ok ? `empty content (${finishReason || 'unknown'})` : String(response.status));
           const waitMatch = msg.match(/try again in\s+([\d.]+)s/i);
           if (attempt === 0 && (response.status === 429 || /rate limit/i.test(msg)) && waitMatch) {
             const waitMs = Math.ceil(Number(waitMatch[1]) * 1000) + 500;
