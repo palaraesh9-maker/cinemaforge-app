@@ -481,7 +481,7 @@ app.get('/api/trends/today', async (req, res) => {
 // Generate 40-Scene (8s each = 5m 20s) Google Flow Pro Production Package
 app.post('/api/generate-movie', async (req, res) => {
   try {
-    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', audienceLearnings = '' } = req.body || {};
+    let { topic, language = 'ml', primaryGenre = '', blendGenres = [], perspective = '', storyFormat = 'movie', episodeNumber = 1, seriesName = '', audienceLearnings = '', customStory = '' } = req.body || {};
     let pickedTrend = topic;
     let liveTrendsList = [];
 
@@ -497,7 +497,11 @@ app.post('/api/generate-movie', async (req, res) => {
       ? `PREVIOUS CHANNEL WINNERS / YOUTUBE ANALYTICS FEEDBACK (APPLY THIS TO TOPIC, HOOK, PACING & TITLE): "${String(audienceLearnings).trim().slice(0, 500)}".`
       : '';
 
-    const trendContext = pickedTrend
+    const cleanCustomStory = String(customStory || '').trim().slice(0, 3500);
+    const fmtLabel = storyFormat === 'series' ? ('GRIPPING WEB SERIES EPISODE ' + episodeNumber) : 'COMPLETE THEATRICAL MOVIE';
+    const trendContext = cleanCustomStory
+      ? ("USER'S OWN ORIGINAL STORY / IDEA (THIS IS THE #1 MASTER BLUEPRINT — IGNORE RANDOM SEEDS & YOUTUBE TRENDS, STAY 100% FAITHFUL TO THE USER'S CHARACTERS, EVENTS, CONFLICT, AND SETTING; EXPAND NATURALLY INTO A " + fmtLabel + "):\n\"\"\"" + cleanCustomStory + "\"\"\"")
+      : pickedTrend
       ? `Use this exact topic: "${pickedTrend}".`
       : liveTrendsList.length > 0
         ? `Today's top YouTube trends by views: ${liveTrendsList.slice(0, 6).map((t) => `"${t.title}" (${t.views} views)`).join('; ')}. Pick the ONE trend with highest YouTube storytelling & fast-monetization potential (avoiding copyrighted news/defamation, making a 100% original dramatic thriller/emotional story).`
@@ -548,7 +552,11 @@ LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be i
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
 2. Locations & Props: 2-3 key locations & props with refPrompt.
 3. YouTube High-CTR Thumbnail Concept: Describe an intense, curiosity-sparking visual composition (dramatic character close-up expression + atmospheric tension, NO text in image).
-4. Songs: 1 fitting song with full original lyrics (structured with [Verse 1], [Chorus] tags) AND an English musicStylePrompt (Genre, Mood, exact Tempo BPM, Instruments, Vocal Style, no mismatched beats) tailored to the film.
+${storyFormat === 'series'
+  ? (Number(episodeNumber) === 1
+      ? '4. Songs (WEB SERIES EPISODE 1): Real OTT web series do NOT have a full musical song in every episode. For Episode 1, return AT MOST 1 short atmospheric Series Theme / Title Hook (optional) OR return "songs": [] if pure tension/BGM suits the story better. Only write a full song if the user explicitly asked for a song in their story.'
+      : '4. Songs (WEB SERIES EPISODE ' + episodeNumber + '): Real OTT web series do NOT force a song in every episode. Return "songs": [] (empty array) by default so the episode stays gripping with silence and BGM score. ONLY add a song if the user explicitly requested a song inside their story/idea.')
+  : '4. Songs: 1 fitting song with full original lyrics (structured with [Verse 1], [Chorus] tags) AND an English musicStylePrompt (Genre, Mood, exact Tempo BPM, Instruments, Vocal Style, no mismatched beats) tailored to the film.'}
 
 Return ONLY valid JSON:
 {
@@ -562,7 +570,7 @@ Return ONLY valid JSON:
     "locations": [{"name": "string", "visualStyle": "ENGLISH ONLY: authentic Kerala architecture, lighting, weather & time of day matching the story", "refPrompt": "ENGLISH ONLY: complete 16:9 empty Kerala location visual matching the story mood, props, lighting, and era; NO foreign text or signs"}],
     "props": [{"name": "string", "refPrompt": "ENGLISH ONLY: exact authentic South Indian/Kerala object matching the story — specify material, color, age, condition, and era; strictly NO Chinese/Japanese/random gibberish text (keep papers/tickets closed or blank/faint weathered lines)"}]
   },
-  "songs": [{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "musicStylePrompt": "string", "lyrics": "string"}],
+  "songs": ${storyFormat === "series" && Number(episodeNumber) > 1 ? "[] (keep empty unless user explicitly asked for a song)" : '[{"title": "string", "mood": "string", "scene": "Scene 14-18 Montage", "musicStylePrompt": "string", "lyrics": "string"}]'},
   "youtube": {"title": "string", "tags": "string", "thumbnailConcept": "string"}
 }`;
 
@@ -897,14 +905,14 @@ Return ONLY valid JSON:
 });
 
 app.post('/api/validate-a2z', (req, res) => {
-  const { projectTitle, projectLogline, crew = [], songs = [], scenes = [], ytTitle, ytTags, ytThumb } = req.body || {};
+  const { projectTitle, projectLogline, crew = [], songs = [], scenes = [], ytTitle, ytTags, ytThumb, storyFormat = 'movie' } = req.body || {};
   const totalSec = scenes.reduce((acc, s) => acc + (Number(s.duration) || 0), 0);
   const hasTitleCard = scenes.length > 0 && (/title/i.test(scenes[0].title || '') || /ടൈറ്റിൽ/i.test(scenes[0]?.title || ''));
   const hasEndCredits = scenes.length > 1 && (/credit/i.test(scenes[scenes.length - 1].title || '') || /ക്രെഡിറ്റ്/i.test(scenes[scenes.length - 1]?.title || ''));
   const allHavePrompts = scenes.length >= 8 && scenes.every((s) => (s.imagePrompt || s.flowFormatted || s.camera || '').trim().length > 2);
   const storyScenesHaveDialogue = scenes.slice(1, -1).every((s) => (s.dialogue || '').trim().length > 2);
   const hasContinuityCrew = crew.length >= 2;
-  const hasSongWithLyrics = songs.length >= 1;
+  const hasSongWithLyrics = storyFormat === 'series' ? true : songs.length >= 1;
   const bannedPattern = /\b(nude|nudity|gore|bloodbath|celebrity|real person|deepfake|watermark)\b/i;
   const flowSafe = scenes.every((sc) => !bannedPattern.test(`${sc.imagePrompt || ''} ${sc.videoPrompt || ''}`));
   const hasYouTubeSeo = Boolean((ytTitle || '').trim() && (ytTags || '').trim() && (ytThumb || '').trim() && (projectTitle || '').trim() && (projectLogline || '').trim());
@@ -922,7 +930,7 @@ app.post('/api/validate-a2z', (req, res) => {
     { id: 'runtime', ok: totalSec >= 300 && totalSec <= 420, labelMl: `ദൈർഘ്യം 5–7 മിനിറ്റ് (${scenes.length} ക്ലിപ്പുകൾ • ${Math.floor(totalSec / 60)}m ${totalSec % 60}s)`, labelEn: `Runtime 5–7 min (${scenes.length} clips • ${Math.floor(totalSec / 60)}m ${totalSec % 60}s)` },
     { id: 'bookends', ok: hasTitleCard && hasEndCredits, labelMl: 'Opening Title Card & End Credits ഉൾപ്പെടുത്തിയിട്ടുണ്ട്', labelEn: 'Opening Title Card & End Credits present' },
     { id: 'continuity', ok: hasContinuityCrew && allHavePrompts, labelMl: '3-View Character Sheets, Continuity & Flow Prompts കൃത്യമാണ്', labelEn: '3-View Character Sheets, Continuity & Flow Prompts complete' },
-    { id: 'audio', ok: storyScenesHaveDialogue && hasSongWithLyrics, labelMl: 'എല്ലാ സീനുകളിലും സംഭാഷണവും സിനിമയിലെ പാട്ടും ഉണ്ട്', labelEn: 'All story scenes have dialogue & song cue' },
+    { id: 'audio', ok: storyScenesHaveDialogue && hasSongWithLyrics, labelMl: storyFormat === 'series' ? 'എല്ലാ സീനുകളിലും സംഭാഷണം ഉണ്ട് (സീരീസിൽ പാട്ട് നിർബന്ധമല്ല)' : 'എല്ലാ സീനുകളിലും സംഭാഷണവും സിനിമയിലെ പാട്ടും ഉണ്ട്', labelEn: storyFormat === 'series' ? 'All story scenes have dialogue (song optional in series)' : 'All story scenes have dialogue & song cue' },
     { id: 'dialogueFit', ok: dialogueOk, labelMl: '8-സെക്കൻഡ് ഡയലോഗ് ദൈർഘ്യം കൃത്യമാണ് (അമിത വാക്കുകളില്ല)', labelEn: '8s Dialogue word limit fits cleanly (no overflow)' },
     { id: 'flowSafe', ok: flowSafe, labelMl: 'Google Flow Policy-Safe (യാതൊരു Violation-ഉം ഇല്ല)', labelEn: 'Google Flow Policy-Safe (Zero violations)' },
     { id: 'youtube', ok: hasYouTubeSeo, labelMl: 'YouTube High-CTR Title, Tags & Thumbnail ആശയം പൂർണ്ണമാണ്', labelEn: 'YouTube High-CTR Title, Tags & Thumbnail concept ready' }
