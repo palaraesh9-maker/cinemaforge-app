@@ -1996,8 +1996,8 @@
       const cnt = (state.scenes || []).length;
       const lastTitle = (state.scenes || []).slice(-1)[0]?.title || '';
       const tailTitles = (state.scenes || []).slice(-3).map((s) => s.title || '').join(' | ');
-      const seriesHighlightDone = state.storyFormat === 'series' && cnt >= 16 && /അടുത്ത\s*എപ്പിസോഡിൽ|next\s*episode\s*(highlight|teaser|promo)|episode\s*\d+\s*(ഹൈലൈറ്റ്|highlight|teaser|promo)|തുടരും|to\s*be\s*continued/i.test(tailTitles);
-      const hasCredits = state.storyComplete === true || (cnt >= 20 && /end\s*credit|ക്രെഡിറ്റ്/i.test(lastTitle)) || seriesHighlightDone;
+      const seriesHighlightDone = state.storyFormat === 'series' && cnt >= 38 && /അടുത്ത\s*എപ്പിസോഡിൽ|അടുത്ത\s*എപ്പിസോഡ്|next\s*episode|ഹൈലൈറ്റ്|highlight|teaser|promo|preview|തുടരും|to\s*be\s*continued/i.test(tailTitles);
+      const hasCredits = (cnt >= 38 && state.storyComplete === true) || (cnt >= 38 && /end\s*credit|ക്രെഡിറ്റ്/i.test(lastTitle)) || seriesHighlightDone;
       if (cnt === 0) {
         st.textContent = state.lang === 'ml' ? '✅ സ്റ്റെപ്പ് 1 പൂർത്തിയായി! (കഥ, കഥാപാത്രങ്ങൾ & പാട്ട്)' : '✅ Step 1 Complete! (Story, Bible & Song)';
         sub.textContent = state.lang === 'ml' ? 'കഥയുടെ ഒഴുക്കനുസരിച്ച് ആദ്യ സീനുകൾ ഉണ്ടാക്കാൻ Continue അമർത്തുക.' : 'Tap Continue to generate Act 1 scenes.';
