@@ -645,7 +645,9 @@ ${storyLedger ? JSON.stringify(storyLedger).slice(0, 900) : 'NOT CREATED YET —
 1. PLANT & PAYOFF: Plant concrete ordinary details/objects/dates/places early and pay them off in the twist or climax — never invent unexplained last-minute files.
 2. SCENE GOAL -> OBSTACLE -> TURN: Every single scene MUST enter with a clear goal, hit resistance, and exit with a NEW concrete fact, clue, or changed relationship (zero filler/mood-repeat scenes).
 3. ACTIVE COUNTER-MOVE: The opposing force/culprit must actively react, cover tracks, mislead, or test the protagonist — never stay passive until the finale.
-4. COMPLETE RESOLUTION GATE: NEVER set "storyComplete": true until EVERY openQuestion is explicitly answered on screen in Malayalam dialogue and the exact crime, motive, culprit, and proof are 100% clear to the audience.
+${storyFormat === 'series'
+  ? '4. WEB SERIES EPISODE STOP GATE: Do NOT resolve the overarching series openQuestions in this episode. Once this episode reaches (1) its shocking cliffhanger, (2) 1-2 short "അടുത്ത എപ്പിസോഡിൽ" Next-Episode Highlight scenes, and (3) End Credits ("തുടരും..."), IMMEDIATELY set "storyComplete": true and STOP — NEVER add any more scenes after the highlight/end credits.'
+  : '4. COMPLETE RESOLUTION GATE: NEVER set "storyComplete": true until EVERY openQuestion is explicitly answered on screen in Malayalam dialogue and the exact crime, motive, culprit, and proof are 100% clear to the audience.'}
 STORY-SO-FAR (READ CAREFULLY — DO NOT CONTRADICT OR JUMP):
 ${String(previousScenesDigest || lastScene).slice(-900)}
 Last completed scene: ${lastScene}.
@@ -673,13 +675,32 @@ Return ONLY valid JSON:
 }`;
 
     const part2 = await callAI(promptPart2, language);
-    const added = (part2.scenes || []).map((sc, idx) => ({
+    let added = (part2.scenes || []).map((sc, idx) => ({
       ...sc,
       duration: 8,
       sceneNumber: String(startNum + idx).padStart(2, '0'),
       flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
     }));
-    res.json({ scenes: added, storyComplete: Boolean(part2.storyComplete), storyLedger: part2.storyLedger || storyLedger || null });
+    let isComplete = Boolean(part2.storyComplete);
+    if (storyFormat === 'series' && (startNum + added.length - 1) >= 16) {
+      const creditRe = /end\s*credit|ക്രെഡിറ്റ്|തുടരും|to\s*be\s*continued/i;
+      const highlightRe = /അടുത്ത\s*എപ്പിസോഡിൽ|next\s*episode\s*(highlight|teaser|promo)|episode\s*\d+\s*(ഹൈലൈറ്റ്|highlight|teaser|promo)/i;
+      const creditIdx = added.findIndex((sc) => creditRe.test(sc.title || ''));
+      const highlightIdx = added.findIndex((sc) => highlightRe.test(sc.title || ''));
+      if (creditIdx !== -1) {
+        added = added.slice(0, creditIdx + 1);
+        isComplete = true;
+      } else if (highlightIdx !== -1) {
+        // Keep up to 2 highlight scenes and stop the episode right there
+        let stopIdx = highlightIdx;
+        while (stopIdx + 1 < added.length && highlightRe.test(added[stopIdx + 1].title || '')) {
+          stopIdx++;
+        }
+        added = added.slice(0, stopIdx + 1);
+        isComplete = true;
+      }
+    }
+    res.json({ scenes: added, storyComplete: isComplete, storyLedger: part2.storyLedger || storyLedger || null });
   } catch (err) {
     console.error('[generate-movie-part2] error:', err.message);
     res.status(500).json({ error: err.message });
