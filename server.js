@@ -621,9 +621,9 @@ app.post('/api/generate-movie-part2', async (req, res) => {
     const seriesCtx = storyFormat === 'series'
       ? `WEB SERIES EPISODE ${episodeNumber}${seriesName ? ` ("${seriesName}")` : ''}${previousCliffhanger ? ` — Continuing directly from previous episode cliffhanger: ${previousCliffhanger}` : ''}. DO NOT resolve the overarching series mystery! When concluding this episode, MUST end in this EXACT 3-step finale order: (1) Shocking CLIFFHANGER scene, (2) "അടുത്ത എപ്പിസോഡിൽ (Episode ${Number(episodeNumber) + 1} ഹൈലൈറ്റ്)" — 1 to 2 thrilling 8-second NEXT-EPISODE HIGHLIGHT/PROMO TEASER scene(s) showing dramatic glimpses of upcoming confrontation, fresh danger, or mystery twist with a short gripping Malayalam narrator hook (NO resolution spoilers!), and (3) End Credits ("തുടരും... / To Be Continued in Episode ${Number(episodeNumber) + 1}").`
       : '';
-    const endingNote = startNum <= 20
-      ? `Develop Act 1 naturally from Scene ${startNum} (including Song Montage visuals around Scenes 14-18 with soft ambient audio). ${seriesCtx} Set "storyComplete": false.`
-      : `Let the story breathe naturally at theatrical pacing (there is NO rigid 52-scene limit — a story can conclude naturally at 35, 48, 60, or 70+ scenes depending on what the plot genuinely needs). ${seriesCtx} If this ${storyFormat === 'series' ? 'episode climax & cliffhanger' : 'story climax & resolution'} + 16:9 End Credits card naturally conclude within this batch, end with End Credits and set "storyComplete": true. Otherwise, end on a strong turning point WITHOUT End Credits and set "storyComplete": false.`;
+    const endingNote = startNum < 38
+      ? `MINIMUM 5-MINUTE RUNTIME RULE (38+ scenes = 5m 04s+): Do NOT rush, do NOT conclude, do NOT show "അടുത്ത എപ്പിസോഡിൽ" / Next-Episode Highlight, and do NOT add End Credits yet! Build Act 1 & Act 2 deeply (clues, suspects, conflicts, twists, active counter-moves, emotional stakes) from Scene ${startNum}${storyFormat === 'series' ? ' (skip any song in Web Series mode)' : ' (including Song Montage visuals around Scenes 14-18 with soft ambient audio)'}. Set "storyComplete": false.`
+      : `Let the story breathe naturally at theatrical pacing (5-7+ minutes; conclude cleanly around 38-55+ scenes when the plot genuinely earns it). ${seriesCtx} If this ${storyFormat === 'series' ? 'episode climax, cliffhanger & next-episode highlight' : 'story climax & resolution'} + 16:9 End Credits card naturally conclude within this batch, end with End Credits and set "storyComplete": true. Otherwise, end on a strong turning point WITHOUT End Credits and set "storyComplete": false.`;
 
     const promptPart2 = `Continue the Google Flow theatrical feature movie "${projectTitle}".
 Genre Blend: ${projectGenre || 'World Cinema Blend'}
@@ -646,7 +646,7 @@ ${storyLedger ? JSON.stringify(storyLedger).slice(0, 900) : 'NOT CREATED YET —
 2. SCENE GOAL -> OBSTACLE -> TURN: Every single scene MUST enter with a clear goal, hit resistance, and exit with a NEW concrete fact, clue, or changed relationship (zero filler/mood-repeat scenes).
 3. ACTIVE COUNTER-MOVE: The opposing force/culprit must actively react, cover tracks, mislead, or test the protagonist — never stay passive until the finale.
 ${storyFormat === 'series'
-  ? '4. WEB SERIES EPISODE STOP GATE: Do NOT resolve the overarching series openQuestions in this episode. Once this episode reaches (1) its shocking cliffhanger, (2) 1-2 short "അടുത്ത എപ്പിസോഡിൽ" Next-Episode Highlight scenes, and (3) End Credits ("തുടരും..."), IMMEDIATELY set "storyComplete": true and STOP — NEVER add any more scenes after the highlight/end credits.'
+  ? '4. WEB SERIES EPISODE STOP GATE (ONLY AFTER SCENE 38 / 5+ MINUTES): Do NOT resolve the overarching series openQuestions in this episode, and do NOT end before Scene 38 (minimum 5m 04s runtime for YouTube long-form!). Once past Scene 38 and the episode reaches (1) its shocking cliffhanger, (2) 1-2 short "അടുത്ത എപ്പിസോഡിൽ" Next-Episode Highlight scenes, and (3) End Credits ("തുടരും..."), IMMEDIATELY set "storyComplete": true and STOP — NEVER add any more scenes after the highlight/end credits.'
   : '4. COMPLETE RESOLUTION GATE: NEVER set "storyComplete": true until EVERY openQuestion is explicitly answered on screen in Malayalam dialogue and the exact crime, motive, culprit, and proof are 100% clear to the audience.'}
 STORY-SO-FAR (READ CAREFULLY — DO NOT CONTRADICT OR JUMP):
 ${String(previousScenesDigest || lastScene).slice(-900)}
@@ -682,21 +682,27 @@ Return ONLY valid JSON:
       flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
     }));
     let isComplete = Boolean(part2.storyComplete);
-    if (storyFormat === 'series' && (startNum + added.length - 1) >= 16) {
+    if (storyFormat === 'series' && (startNum + added.length - 1) < 38) {
+      // Prevent premature cliffhanger/highlight/credits before 5 min (38 scenes)
+      isComplete = false;
+    } else if (storyFormat === 'series' && (startNum + added.length - 1) >= 38) {
       const creditRe = /end\s*credit|ക്രെഡിറ്റ്|തുടരും|to\s*be\s*continued/i;
-      const highlightRe = /അടുത്ത\s*എപ്പിസോഡിൽ|next\s*episode\s*(highlight|teaser|promo)|episode\s*\d+\s*(ഹൈലൈറ്റ്|highlight|teaser|promo)/i;
+      const highlightRe = /അടുത്ത\s*എപ്പിസോഡിൽ|അടുത്ത\s*എപ്പിസോഡ്|next\s*episode|ഹൈലൈറ്റ്|highlight|teaser|promo|preview/i;
       const creditIdx = added.findIndex((sc) => creditRe.test(sc.title || ''));
       const highlightIdx = added.findIndex((sc) => highlightRe.test(sc.title || ''));
-      if (creditIdx !== -1) {
-        added = added.slice(0, creditIdx + 1);
-        isComplete = true;
-      } else if (highlightIdx !== -1) {
-        // Keep up to 2 highlight scenes and stop the episode right there
+      if (highlightIdx !== -1) {
+        // Stop immediately right after the Next-Episode Highlight (+ optional End Credit immediately following)
         let stopIdx = highlightIdx;
         while (stopIdx + 1 < added.length && highlightRe.test(added[stopIdx + 1].title || '')) {
           stopIdx++;
         }
+        if (stopIdx + 1 < added.length && creditRe.test(added[stopIdx + 1].title || '')) {
+          stopIdx++;
+        }
         added = added.slice(0, stopIdx + 1);
+        isComplete = true;
+      } else if (creditIdx !== -1) {
+        added = added.slice(0, creditIdx + 1);
         isComplete = true;
       }
     }
