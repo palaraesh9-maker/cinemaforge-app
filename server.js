@@ -556,7 +556,7 @@ Create ONLY the Story Bible, 3-View Character Sheets, Locations, Props, Song Lyr
 LANGUAGE: projectTitle, projectLogline, song lyrics, and youtube.title MUST be in ${targetLang}. Keep sheetPrompt, wardrobeSwapPrompt, refPrompt, voiceProfile in English.
 1. Characters: 2-3 main characters with 3-view plain neutral background sheetPrompt (Front, Back, ONE Close-up Face), exact voiceProfile, and wardrobeSwapPrompt.
    - EXACT KERALA UNIFORM & RANK ACCURACY (CRITICAL): For ANY police officer, specify EXACT Kerala Police rank insignia in outfit, sheetPrompt, and wardrobeSwapPrompt — CPO/Constable (plain khaki shirt, zero shoulder stars, khaki beret/side-cap with silver badge); SI/Sub-Inspector (khaki uniform, TWO silver stars + red-and-blue ribbon on shoulder straps, khaki peaked officer cap with silver Kerala Police emblem, brown leather belt); CI/Inspector (THREE silver stars + red-and-blue ribbon, peaked officer cap); DySP (THREE silver stars, NO ribbon, cross-belt); SP/IPS (Ashoka emblem + star + IPS metal badge, peaked cap with dark band). For lawyers: black coat with white bands. For doctors: crisp white lab coat with stethoscope.
-   - STRICT ANTI-KHAKI-CONFUSION RULE: Non-police workers (bus/auto drivers, conductors, security guards, watchmen, mechanics) MUST NEVER wear khaki uniforms resembling police (NO khaki shirt with shoulder flaps, NO stars, NO badges, NO peaked officer cap, NO whistle lanyard). Use clearly distinct colors instead (e.g., light blue/slate-grey/navy collared shirt for bus or auto drivers, dark navy/teal shirt for security guards, checkered casual shirts for villagers).
+   - STRICT ANTI-KHAKI-CONFUSION RULE: Non-police workers (bus/auto drivers, conductors, security guards, watchmen, mechanics) MUST NEVER wear khaki uniforms resembling police (NO khaki shirt with shoulder flaps, NO stars, NO badges, NO cap, NO hat, NO beret, NO emblem, NO badge, NO whistle lanyard — non-police bus/auto drivers MUST be BAREHEADED with plain ordinary hair and a simple casual collared shirt in clearly distinct non-khaki colors like light blue, slate-grey, or checkered cotton).
 2. Locations & Props: 2-3 key locations & props with refPrompt.
 3. YouTube High-CTR Thumbnail Concept: Describe an intense, curiosity-sparking visual composition (dramatic character close-up expression + atmospheric tension, NO text in image).
 ${storyFormat === 'series'
@@ -642,7 +642,7 @@ Express emotions visually in videoPrompt (glistening tears, warm eye contact, te
 MODEST & ACCURATE CHARACTER LOOK (ALWAYS state exact South Indian Kerala gender, age, hair, and full modest clothing in every character sheet & scene — NEVER bare back/nudity).
 RANK-ACCURATE UNIFORM & NO-KHAKI-CONFUSION RULE:
 - Police characters on duty MUST keep their EXACT Kerala Police rank uniform, shoulder stars/ribbons, leather belt, and matching peaked cap/beret in every duty scene (CPO = 0 stars + beret; SI = 2 silver stars + red-blue ribbon + peaked cap; CI = 3 silver stars + red-blue ribbon + peaked cap; DySP = 3 stars, no ribbon; SP/IPS = Ashoka emblem + star). State the exact cap, stars, and badge inside BOTH imagePrompt and videoPrompt!
-- NON-police characters (bus/auto drivers, conductors, security guards, watchmen) MUST NEVER wear khaki uniforms, shoulder straps, stars, badges, or officer caps resembling police — always dress them in clearly distinct non-khaki colors (blue, slate-grey, navy, teal, or casual shirts).
+- NON-police characters (bus/auto drivers, conductors, security guards, watchmen) MUST NEVER wear khaki uniforms, shoulder straps, stars, badges, emblems, OR ANY CAP/HAT resembling police/guard — keep bus/auto drivers BAREHEADED in plain non-khaki everyday collared shirts (light blue, grey, checkered cotton).
 EXACT CHARACTER SHEETS (DO NOT CHANGE): ${charSummary}
 STORY TRUTH LEDGER (MASTER SCREENPLAY COMPASS — NEVER CONTRADICT):
 ${storyLedger ? JSON.stringify(storyLedger).slice(0, 900) : 'NOT CREATED YET — define concrete exactCrime, culpritAndMotive, keyEvidence, plantedClues, and openQuestions in THIS batch!'}
@@ -666,6 +666,10 @@ CONCRETE CAUSE-AND-EFFECT BRIDGE RULE (ZERO VAGUE JUMPS):
 Now generate the next 3 to 4 scenes starting at Scene ${startNum} (up to Scene ${endNum}, EVERY scene is 8 seconds) according to what the story naturally needs next. ${startNote} ${endingNote}
 Follow ALL strict rules:
 - 100% Hollywood feature-film quality in every scene: ARRI Alexa 65 / 35mm anamorphic framing, motivated volumetric/rim lighting, natural skin textures & subtle micro-expressions, and dynamic mid-action poses in IMAGE PROMPT for action scenes.
+- STRICT CHARACTER NAME & MALAYALAM SPEECH SAFETY (CRITICAL FOR VEO 3):
+  * ONLY use exact character names from the Story Bible / user's story — NEVER invent or substitute random names.
+  * NEVER write raw digits/times/dates (like 02:13, 11:45, 12-ാം, 18) inside spoken Malayalam dialogue — Veo 3 misreads digits as gibberish! ALWAYS spell numbers & clock times in natural spoken Malayalam words (e.g. "രണ്ട് പതിമൂന്നിന്", "പതിനൊന്നേ മുക്കാലിന്", "പതിനെട്ട് ലക്ഷം", "പന്ത്രണ്ടാം തീയതി").
+  * Use natural Malayalam possessive sandhi (e.g. "അർജുന്റെ", "ദീപക്കിന്റെ", "വിനോദിന്റെ", "അഞ്ജലിയുടെ" — NEVER broken forms like "ദീപക്യുടെ").
 - 7.9-SECOND FULL-CLIP DIALOGUE PACING: Every spoken scene MUST fill ~7.5 to 7.9 seconds of the 8-second clip at a calm, natural speaking speed so Veo 3 never rushes, cuts off, or invents extra gibberish. For 1 speaker, write 13-18 natural conversational Malayalam words with 1-2 brief breath pauses ("...") inside "...". For 2 characters conversing in the same frame, write a crisp 2-line back-and-forth ("Speaker1: \"...\"\nSpeaker2: \"...\"") totaling 15-20 combined words (Speaker 1 ~3.8s, Speaker 2 ~3.9s = 7.7-7.9s total). If 2 characters appear and only 1 speaks, state the other listens attentively with subtle facial reactions and closed lips. NO parenthetical emotion tags like (resolute), NO off-camera character dialogue (optional atmospheric Narrator Voiceover is allowed sparingly on ~10-15% opening/time-jump/transition scenes — specify tone like "deep calm Malayalam male narrator" or "soft emotional Malayalam female narrator", never celebrity names, while characters keep closed lips).
 - CINEMA SHOT-TO-SHOT FLOW & EYELINE CONTINUITY: Consecutive scenes in the same location MUST flow like real film editing (Wide Establishing -> Medium Two-Shot -> Close-Up Reaction -> Over-the-Shoulder), keeping matching eyelines, light direction, and background props; end each videoPrompt with a smooth natural resting pose/beat so the next clip connects seamlessly without abrupt motion jumps.
 - REALISTIC DAY-WISE WARDROBE: Keep each character's face, age, hair, and build 100% consistent, BUT whenever the story moves to a NEW day, night/home scene, or formal/court occasion, naturally CHANGE their outfit (state that scene's exact clothing in "wardrobe", "imagePrompt", and "videoPrompt" so characters do NOT wear the exact same dress on different days).
@@ -679,13 +683,47 @@ Return ONLY valid JSON:
   "scenes": [{"title": "string", "location": "string", "wardrobe": "string", "stage": "Pre-Production", "duration": 8, "continuityMode": "Ingredients (Character Lock)", "characterSheets": "string", "lightingPalette": "string", "camera": "16:9 Steady Anamorphic", "imagePrompt": "string", "videoPrompt": "string", "negativePrompt": "string", "directorNote": "string", "vfx": "string", "dialogue": "string", "sfx": "string", "bgmCue": "string"}]
 }`;
 
+    const ML_NUM_WORD = ['പൂജ്യം','ഒന്ന്','രണ്ട്','മൂന്ന്','നാല്','അഞ്ച്','ആറ്','ഏഴ്','എട്ട്','ഒമ്പത്','പത്ത്','പതിനൊന്ന്','പന്ത്രണ്ട്','പതിമൂന്ന്','പതിനാല്','പതിനഞ്ച്','പതിനാറ്','പതിനേഴ്','പതിനെട്ട്','പത്തൊമ്പത്','ഇരുപത്'];
+    const mlNum = (n) => {
+      n = Number(n);
+      if (n >= 0 && n <= 20) return ML_NUM_WORD[n];
+      if (n === 30) return 'മുപ്പത്';
+      if (n === 45) return 'നാൽപ്പത്തഞ്ച്';
+      if (n < 60 && n > 20) {
+        const tens = { 2: 'ഇരുപത്തി', 3: 'മുപ്പത്തി', 4: 'നാൽപ്പത്തി', 5: 'അമ്പത്തി' }[Math.floor(n / 10)] || '';
+        const rem = n % 10;
+        return rem === 0 ? tens.replace(/ത്തി$/, 'ത്ത്') : (tens + ML_NUM_WORD[rem]);
+      }
+      return String(n);
+    };
+    const sanitizeMalayalamDialogue = (txt) => {
+      if (!txt || language !== 'ml') return txt || '';
+      return String(txt)
+        // Fix common clock times HH:MM so Veo 3 never reads digits as gibberish
+        .replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h, m) => {
+          const hh = Number(h);
+          const mm = Number(m);
+          const h12 = hh === 0 ? 12 : (hh > 12 ? hh - 12 : hh);
+          if (mm === 0) return `${mlNum(h12)} മണി`;
+          if (mm === 15) return `${mlNum(h12)} കാൽ`;
+          if (mm === 30) return `${mlNum(h12)} അര`;
+          if (mm === 45) return `${mlNum(h12 === 12 ? 1 : h12 + 1)} മുക്കാൽ`;
+          return `${mlNum(h12)} ${mlNum(mm)}`;
+        })
+        // Fix common broken possessive ending "ക്യുടെ" -> "ക്കിന്റെ"
+        .replace(/ക്യുടെ/g, 'ക്കിന്റെ');
+    };
+
     const part2 = await callAI(promptPart2, language);
-    let added = (part2.scenes || []).map((sc, idx) => ({
-      ...sc,
-      duration: 8,
-      sceneNumber: String(startNum + idx).padStart(2, '0'),
-      flowFormatted: formatSceneFlow(sc, startNum + idx - 1)
-    }));
+    let added = (part2.scenes || []).map((sc, idx) => {
+      const cleanSc = { ...sc, dialogue: sanitizeMalayalamDialogue(sc.dialogue) };
+      return {
+        ...cleanSc,
+        duration: 8,
+        sceneNumber: String(startNum + idx).padStart(2, '0'),
+        flowFormatted: formatSceneFlow(cleanSc, startNum + idx - 1)
+      };
+    });
     let isComplete = Boolean(part2.storyComplete);
     if (storyFormat === 'series' && (startNum + added.length - 1) < 38) {
       // Prevent premature cliffhanger/highlight/credits before 5 min (38 scenes)
